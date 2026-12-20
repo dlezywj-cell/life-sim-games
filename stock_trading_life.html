@@ -1120,18 +1120,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const y1 = Math.max(y0 + 140, Math.min(h - 36, Math.round(ckTop) - 12));
       const cw = x1 - x0, ch = y1 - y0;
 
-      // 显示根数随宽度自适应（约 13px 一根），最多 60 根、最少 16 根；根数少时靠右对齐
-      const maxBars = Math.max(16, Math.min(60, Math.floor(cw / 13)));
-      const view = bars.slice(-maxBars);
+      // 显示从入场至今的全部月 K（人生所有 K 线，不截取窗口、不靠右留白）：n 根均分整个宽度左→右铺满；
+      // 根数少时蜡烛更宽更清楚，年份多了自动压细（最细 1px）继续排满全宽
+      const view = bars;
       const n = view.length;
       let hi = -Infinity, lo = Infinity;
       for (const b of view) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
       if (!(hi > lo)) { hi = lo * 1.02 + 1; lo = Math.max(0, lo * 0.98); }
       const padV = (hi - lo) * 0.09;
       const vTop = hi + padV, vBot = Math.max(0, lo - padV);
-      const slot = cw / maxBars;
-      const bw = Math.max(2.2, Math.min(15, slot * 0.56));
-      const xOf = i => x0 + (maxBars - n + i + 0.5) * slot;
+      const slot = cw / n;
+      const bw = Math.max(1, Math.min(15, slot * 0.56));
+      const xOf = i => x0 + (i + 0.5) * slot;
       const yOf = v => y0 + (1 - (v - vBot) / (vTop - vBot)) * ch;
 
       // 极淡的横向网格 + 上下沿指数刻度
@@ -1149,16 +1149,25 @@ Check your Browserslist config to be sure that your targets are set up correctly
         }
       }
 
-      // 年龄刻度：每满 1 年一条细线（间距不够时按 2/4 年抽稀；60 岁退休线标琥珀色）
+      // 年龄刻度：按可读间距选 1/2/4/5/10/20 年标年份（人生全程 24→100 岁铺满横轴）；
+      // 60 岁退休线始终琥珀色，并自动让相邻年份标签让位避免叠字
       const yearPx = slot * 12;
-      const yearStep = yearPx >= 44 ? 1 : (yearPx >= 22 ? 2 : 4);
+      const ageSteps = [1, 2, 4, 5, 10, 20];
+      let yearStep = ageSteps[ageSteps.length - 1];
+      for (const st of ageSteps) { if (yearPx * st >= 42) { yearStep = st; break; } }
+      const totalYears = Math.floor(n / 12);
+      const retireYear = RETIRE_AGE - START_AGE;
+      const labelYears = [];
+      for (let yr = yearStep; yr <= totalYears; yr += yearStep) {
+        if (yr !== retireYear && Math.abs(yr - retireYear) * yearPx < 36) continue;
+        labelYears.push(yr);
+      }
+      if (retireYear <= totalYears && !labelYears.includes(retireYear)) labelYears.push(retireYear);
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
-      for (let i = 0; i < n; i++) {
-        const mm = view[i].m + 1;
-        if (mm % 12 !== 0) continue;
-        const yr = mm / 12;
-        if (yr % yearStep !== 0) continue;
+      for (const yr of labelYears) {
+        const i = yr * 12 - 1; // 第 yr 年最后一根月 K（月份 mm = yr*12）
+        if (i < 0 || i >= n) continue;
         const age = START_AGE + yr;
         const x = Math.round(xOf(i)) + 0.5;
         const retire = age === RETIRE_AGE;
@@ -1180,11 +1189,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
         const yT = Math.min(yO, yC), hgt = Math.max(1.4, Math.abs(yC - yO));
-        const bx = Math.round(xOf(i) - bw / 2), bwUse = Math.max(2, Math.round(bw));
+        const bwUse = Math.max(1, Math.round(bw));
+        const bx = Math.round(xOf(i) - bwUse / 2);
         ctx.fillStyle = `rgba(${rgb},${b.partial ? 0.10 : 0.16})`;
         ctx.fillRect(bx, yT, bwUse, hgt);
-        ctx.strokeStyle = `rgba(${rgb},${b.partial ? 0.24 : 0.36})`;
-        ctx.strokeRect(bx + 0.5, yT + 0.5, Math.max(1, bwUse - 1), Math.max(1, hgt - 1));
+        if (bwUse >= 2) {
+          ctx.strokeStyle = `rgba(${rgb},${b.partial ? 0.24 : 0.36})`;
+          ctx.strokeRect(bx + 0.5, yT + 0.5, bwUse - 1, Math.max(1, hgt - 1));
+        }
       }
 
       // 6 月均线（淡白细线）：一眼看出趋势方向
@@ -1208,7 +1220,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(203,213,225,0.34)';
-      ctx.fillText(`沪深300 · 月K线 · 近 ${n} 月`, x0 + 2, y0 + 12);
+      ctx.fillText(`沪深300 · 月K线 · 全部 ${n} 月（24岁至今）`, x0 + 2, y0 + 12);
       const lastBar = view[n - 1];
       const lastY = yOf(lastBar.c);
       ctx.textAlign = 'right';
