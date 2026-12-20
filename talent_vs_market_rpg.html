@@ -372,34 +372,35 @@ Check your Browserslist config to be sure that your targets are set up correctly
     }
 
     // 三档市场环境（宇宙）：mu = 周对数漂移，vol = 波动倍率，sigmaM = 模型月波动（用于事件强度 z 值）。
-    // 同一条市场路径对主角与同批 10 万人同时生效；stat 为 6000 条 4 年路径的蒙特卡洛汇总，仅用于说明。
+    // 同一条市场路径对主角与同批 10 万人同时生效；stat 为 4000 条 50 年路径的蒙特卡洛汇总（仅用于说明）：
+    //   geo/geoMed = 50 年复利年化的均值 / 中位；annVol = 年度对数收益标准差（长期年化波动）；
+    //   mDown10/mUp10 = 单月涨跌 ≥ ±10% 的概率。
     const WORLD_PRESETS = {
       balanced: {
         id: 'balanced',
         name: '经典均衡市场',
         tag: '基准波动',
-        desc: '按沪深300 2005–2025 周度特征校准：长期年化约 8%、年波动约 19%、周胜率约 52%；牛熊交替、肥尾明显。',
-        mu: 0.0013, vol: 1.00, sigmaM: 0.0612, evZ: 1.9, bigZ: 2.6,
-        stat: { geo: 8.0, geoMed: 6.3, annVol: 18.6, weekUp: 52.2, mDown10: 3.4, mUp10: 6.5 },
+        desc: '按沪深300 2005–2025 周度特征校准（长周期）：50 年复利年化均值约 7.0%、中位约 6.9%，长期年波动约 21%，周胜率约 52%；牛熊交替、肥尾明显。',
+        mu: 0.0014, vol: 1.00, sigmaM: 0.0572, evZ: 1.9, bigZ: 2.6,
+        stat: { geo: 7.0, geoMed: 6.9, annVol: 21.3, weekUp: 52.5, mDown10: 2.6, mUp10: 5.3 },
       },
       boom: {
         id: 'boom',
         name: '长牛风口市场',
         tag: '高增长',
-        desc: '漂移更高、波动略大：长期年化约 12%、年波动约 21%、周胜率约 53%；长期向上，但暴涨暴跌同样凶狠。',
-        mu: 0.0020, vol: 1.10, sigmaM: 0.0676, evZ: 1.9, bigZ: 2.6,
-        stat: { geo: 11.9, geoMed: 10.1, annVol: 21.1, weekUp: 53.1, mDown10: 4.3, mUp10: 9.0 },
+        desc: '漂移更高、波动略大：50 年复利年化均值约 10.7%、中位约 10.6%，长期年波动约 23%，周胜率约 53%；长期向上，但暴涨暴跌同样凶狠。',
+        mu: 0.0021, vol: 1.10, sigmaM: 0.0630, evZ: 1.9, bigZ: 2.6,
+        stat: { geo: 10.7, geoMed: 10.6, annVol: 23.4, weekUp: 53.4, mDown10: 3.4, mUp10: 7.5 },
       },
       scarce: {
         id: 'scarce',
         name: '震荡慢牛市场',
         tag: '低漂移 · 高波动',
-        desc: '漂移很低、波动放大：长期年化约 4%（中位仅约 2%）、年波动约 22%；月度大跌（−10%）概率约 7.5%，是均衡市场的两倍多——最考验仓位纪律。',
-        mu: 0.0004, vol: 1.25, sigmaM: 0.0764, evZ: 1.9, bigZ: 2.6,
-        stat: { geo: 3.9, geoMed: 1.7, annVol: 21.9, weekUp: 50.5, mDown10: 7.5, mUp10: 10.2 },
+        desc: '漂移很低、波动放大：50 年复利年化均值约 2.4%、中位约 2.4%，长期年波动约 27%；月度大跌（−10%）概率约 6%，是均衡市场的两倍多——最考验仓位纪律。',
+        mu: 0.0005, vol: 1.25, sigmaM: 0.0714, evZ: 1.9, bigZ: 2.6,
+        stat: { geo: 2.4, geoMed: 2.4, annVol: 26.7, weekUp: 50.7, mDown10: 6.1, mUp10: 8.7 },
       },
     };
-
     // -------------------------------------------------------------------------
     //  疾病事件（红球）概率设定
     //  月度发病概率按年龄分段；每次发病再按权重抽病情等级。
@@ -522,9 +523,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
     // ---- 市场引擎（沿用「炒股人生」按沪深300 2005–2025 周度特征校准的参数）----
     // 周对数收益 = mu + 慢趋势 + 快趋势 + t(5) 特质冲击。
-    // 慢/快趋势为 AR(1)：带来趋势延续与波动聚集（慢趋势半衰期约半年，快趋势约 4 周）；t(5) 带来肥尾。
-    // 把绿球换成它：不再有凭才能触发的翻倍外挂，账户每天/每周的涨跌由这套引擎生成的真实行情决定。
-    const MARKET_BASE = { SLOW_PHI: 0.97, SLOW_STD: 0.0050, FAST_PHI: 0.82, FAST_STD: 0.0065, IDIO_STD: 0.0265, T_DF: 5 };
+    // 慢/快趋势为 AR(1)：带来趋势延续与波动聚集；t(5) 带来肥尾。
+    // 校准口径（50 年路径蒙特卡洛复核）：单周年化波动 ≈ 19%，长期年化波动 ≈ 21%（慢趋势 φ=0.90、σ=0.25%，
+    // 半衰期约 7 周；快趋势 φ=0.82、σ=0.35%，半衰期约 4 周；特质冲击 σ=2.72%），50 年复利中位 ≈ 6.9%/年；
+    // 不再用 φ=0.97 的超长趋势（那会把长期年化波动放大到 ~36%，几十年单边暴涨/暴跌偏离过去 20 年样本）。
+    const MARKET_BASE = { SLOW_PHI: 0.90, SLOW_STD: 0.0025, FAST_PHI: 0.82, FAST_STD: 0.0035, IDIO_STD: 0.0272, T_DF: 5 };
     const WEEKS_PER_MONTH = 4; // 1 个月 = 4 周行情（1 年 48 周）
 
     function newMarket() { return { slow: 0, fast: 0, index: 1000 }; }
@@ -2705,7 +2708,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           </div>
 
           <div class="text-[11px] text-slate-500 leading-relaxed border-t border-slate-700/50 pt-2">
-            ${cfg.name}：长期年化约 ${cfg.stat.geo}% · 年波动约 ${cfg.stat.annVol}% · 单月跌 ≥10% 概率约 ${cfg.stat.mDown10}%。指数由慢趋势 + 快趋势 + 肥尾冲击组成：趋势有惯性也会反转，过去走势不保证未来；同批 10 万人共用这一条市场路径。
+            ${cfg.name}：50 年复利年化中位约 ${cfg.stat.geoMed}% · 长期年波动约 ${cfg.stat.annVol}% · 单月跌 ≥10% 概率约 ${cfg.stat.mDown10}%。指数由慢趋势 + 快趋势 + 肥尾冲击组成：趋势有惯性也会反转，过去走势不保证未来；同批 10 万人共用这一条市场路径。
           </div>
         </div>
       `;
@@ -2881,7 +2884,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                   </table>
                 </div>
                 <div><span class="text-amber-300 font-medium">投资账户（真实市场引擎，取代绿球）</span>：每月初，工资（养老金）净结余并入账户，并把账户总额按<span class="text-slate-100">目标仓位 p%</span> 重新拆成股票 p% 与现金 (1−p)%（自动再平衡，不计交易成本与税费）；随后 4 周行情逐周作用于股票部分，<span class="text-slate-100">本月账户涨跌 = p% × 本月指数涨跌</span>，现金部分不变。例：仓位 60%、指数单月 −10% → 账户单月 −6%。仓位随时可用底部滑块调整（0–100%，5% 一档），从下个月初生效。账户为 0 或处于负债时视为空仓（<span class="text-slate-100">负债期间不加杠杆</span>），净结余优先还债。60 岁退休后停止工资定投，账户继续随市场波动、仍可调整仓位。</div>
-                <div><span class="text-slate-100 font-medium">市场引擎（沿用「炒股人生」参数，按沪深300 2005–2025 周度特征校准）</span>：周对数收益 = 漂移 μ + 慢趋势 + 快趋势 + 特质冲击；慢趋势 AR(1) φ=0.97、σ=0.50%，快趋势 AR(1) φ=0.82、σ=0.65%，特质冲击为 t 分布（自由度 5、σ=2.65%，肥尾）。三档市场只是 μ 与波动倍率不同。同一条市场路径对主角与同批 10 万人同时生效；每个 NPC 开局抽定自己的目标仓位（12% 空仓，其余 0–100% 每 5% 一档均匀），与主角共用同样的疾病与寿命规则。主界面顶栏「大盘」按钮可随时查看从入场到现在的指数走势（对数轴）、12 月均线、近 3/12 月涨跌与历史回撤，并按你的账户与目标仓位换算「指数每 ±1% → 账户约 ±多少」，辅助仓位决策。</div>
+                <div><span class="text-slate-100 font-medium">市场引擎（沿用「炒股人生」参数，按沪深300 2005–2025 周度特征校准）</span>：周对数收益 = 漂移 μ + 慢趋势 + 快趋势 + 特质冲击；慢趋势 AR(1) φ=0.90、σ=0.25%（半衰期约 7 周），快趋势 AR(1) φ=0.82、σ=0.35%，特质冲击为 t 分布（自由度 5、σ=2.72%，肥尾）。参数按单周年化波动约 19%、长期年化波动约 21% 复核，三档市场只是 μ 与波动倍率不同。同一条市场路径对主角与同批 10 万人同时生效；每个 NPC 开局抽定自己的目标仓位（12% 空仓，其余 0–100% 每 5% 一档均匀），与主角共用同样的疾病与寿命规则。主界面顶栏「大盘」按钮可随时查看从入场到现在的指数走势（对数轴）、12 月均线、近 3/12 月涨跌与历史回撤，并按你的账户与目标仓位换算「指数每 ±1% → 账户约 ±多少」，辅助仓位决策。</div>
                 <div class="overflow-x-auto">
                   <table class="w-full text-xs tabular-nums whitespace-nowrap">
                     <thead class="text-slate-400">
@@ -2911,7 +2914,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     </tbody>
                   </table>
                 </div>
-                <div><span class="text-amber-300 font-medium">主界面账户事件（取代绿球/红球撞击）</span>：单月指数涨跌达到「暴涨 / 暴跌」触发线（约 ±16–20%，约 2.6 倍月波动，不论仓位）→ <span class="text-amber-300">市场暴涨 / 暴跌</span>（金色 / 橙红大徽记，空仓也会提示你错过或躲过）；未到该线但达到「大涨 / 大跌」触发线（约 ±12–15%，约 1.9 倍月波动）且你的目标仓位 ≥ 25% → <span class="text-amber-300">账户大涨 / 大跌</span>（按你的账户单月涨跌展示）；红球疾病、退休、离世特效照旧。打开「遇市场异动/疾病暂停」后，事件发生的当月会停下并定格撞击效果。</div>
+                <div><span class="text-amber-300 font-medium">主界面账户事件（取代绿球/红球撞击）</span>：单月指数涨跌达到「暴涨 / 暴跌」触发线（约 ±15–19%，约 2.6 倍月波动，不论仓位）→ <span class="text-amber-300">市场暴涨 / 暴跌</span>（金色 / 橙红大徽记，空仓也会提示你错过或躲过）；未到该线但达到「大涨 / 大跌」触发线（约 ±11–14%，约 1.9 倍月波动）且你的目标仓位 ≥ 25% → <span class="text-amber-300">账户大涨 / 大跌</span>（按你的账户单月涨跌展示）；红球疾病、退休、离世特效照旧。打开「遇市场异动/疾病暂停」后，事件发生的当月会停下并定格撞击效果。</div>
                 <div><span class="text-slate-100 font-medium">寿命与自然死亡（中国城市人口生命表）</span>：<span class="text-slate-100">100 岁是上限</span>，不是固定寿数。全因年死亡率取七普（2020）分年龄死亡率锚点（20 岁 0.31‰ · 40 岁 1.00‰ · 60 岁 6.21‰ · 80 岁 50.61‰ · 90 岁 143.9‰ · 100 岁 237.43‰），锚点间对数线性插值后按月折算；红球「绝症」是其中已占用的部分，其余作为自然死亡逐月抽样（1 −(1−绝症)(1−自然) 恰好还原生命表），寿数到了便自然离世、资产（或负债）保留。按此口径 24 岁起平均终老约 81 岁、中位约 83 岁、约 3.0% 能走到 100 岁。</div>
                 <div class="overflow-x-auto">
                   <table class="w-full text-xs tabular-nums whitespace-nowrap">
