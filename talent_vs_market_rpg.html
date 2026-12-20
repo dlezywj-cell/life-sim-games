@@ -265,6 +265,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
   <!-- Full-bleed First-Person Cosmic Canvas -->
   <canvas id="cosmos-canvas" class="fixed inset-0 w-full h-full z-0 block"></canvas>
 
+  <!-- 太空背景半透明 K 线（沪深300 月 K，不打开大盘也能看到指数走势） -->
+  <canvas id="kline-canvas" class="fixed inset-0 w-full h-full pointer-events-none block" style="z-index:1" aria-hidden="true"></canvas>
+
   <!-- Encounter Impact Flash -->
   <div id="impact-flash" class="flash-overlay"></div>
 
@@ -1213,6 +1216,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         allocHistory: [],         // 每月实际生效的目标仓位（%）
         market: newMarket(),      // 共享市场路径（所有人同一条）
         indexHistory: [1000],     // 指数月末收盘：入场 1000 → 每月末（大盘走势面板用）
+        indexWeeks: [],           // 每周收盘指数：4 周合成 1 根月 K（太空背景半透明 K 线）
         monthReturns: [],         // 每月指数涨跌
         peakCapital: INITIAL_CAPITAL,
         maxDD: 0,
@@ -1369,6 +1373,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const wr = drawWeek(state.market, cfg);
         weekRets.push(wr);
         mktMult *= (1 + wr);
+        if (state.indexWeeks) state.indexWeeks.push(state.market.index); // 周收盘 → 太空背景月 K 线
       }
       const mktRet = mktMult - 1;
       const idxNow = state.market.index;
@@ -1848,27 +1853,42 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const canvas = document.getElementById(canvasId);
       if (!canvas || state.history.length === 0) return;
       const { ctx, w } = sizeChart(canvas, h);
-      const padL = 56, padR = 12, padT = 10, padB = 28;
+      const padL = 62, padR = 12, padT = 10, padB = 28;
       const pw = w - padL - padR, ph = h - padT - padB;
       ctx.clearRect(0, 0, w, h);
 
-      const lv = v => Math.log10(Math.max(100, v));
-      let minL = lv(INITIAL_CAPITAL * 0.5), maxL = lv(INITIAL_CAPITAL * 10);
+      // 纵轴：绝对值坐标（线性金额轴，不用对数）——底线取 0（有负债时取负债最低点），
+      // 顶线取历史最高净值向上取整到「1 / 2 / 2.5 / 5 × 10^k」的整齐刻度（约 3 格）
+      let minV = 0, maxV = INITIAL_CAPITAL;
       for (const pt of state.history) {
-        minL = Math.min(minL, lv(pt.playerCap), lv(pt.medianCap));
-        maxL = Math.max(maxL, lv(pt.playerCap), lv(pt.top5Cap));
+        minV = Math.min(minV, pt.playerCap, pt.medianCap, pt.top5Cap);
+        maxV = Math.max(maxV, pt.playerCap, pt.medianCap, pt.top5Cap);
       }
-      if (maxL - minL < 0.7) maxL = minL + 0.7;
+      const niceStep = span => {
+        const raw = Math.max(1, span / 3);
+        const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+        const n = raw / pow;
+        return (n <= 1 ? 1 : (n <= 2 ? 2 : (n <= 2.5 ? 2.5 : (n <= 5 ? 5 : 10)))) * pow;
+      };
+      const step = niceStep(maxV - minV);
+      const top = Math.max(step, Math.ceil(maxV / step) * step);
+      const bottom = minV < 0 ? Math.floor(minV / step) * step : 0;
       const xAt = m => padL + (m / TOTAL_MONTHS) * pw;
-      const yAt = v => padT + ph - ((lv(v) - minL) / (maxL - minL)) * ph;
+      const yAt = v => padT + ph - ((v - bottom) / (top - bottom)) * ph;
+      const fmtAxis = v => (Math.abs(v) < 0.5 ? '¥0' : fmtCap(v));
 
-      ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+      // 横向刻度线：从底线到顶线等距 step（绝对金额），负债时 0 线标红提示
       ctx.font = '11px sans-serif';
-      ctx.fillStyle = '#94a3b8';
-      for (const t of [minL, (minL + maxL) / 2, maxL]) {
-        const y = padT + ph - ((t - minL) / (maxL - minL)) * ph;
+      ctx.textAlign = 'left';
+      const nTicks = Math.max(1, Math.round((top - bottom) / step));
+      for (let i = 0; i <= nTicks; i++) {
+        const v = bottom + i * step;
+        const y = yAt(v);
+        const zero = bottom < 0 && Math.abs(v) < step * 1e-6;
+        ctx.strokeStyle = zero ? 'rgba(248,113,113,0.5)' : 'rgba(148,163,184,0.22)';
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
-        ctx.fillText(fmtCap(Math.pow(10, t)), 2, y + 4);
+        ctx.fillStyle = zero ? '#fca5a5' : '#94a3b8';
+        ctx.fillText(fmtAxis(v), 4, y + 4);
       }
 
       // 横轴：年龄刻度（24 岁起点 → 100 岁上限；60 岁退休标琥珀色）
@@ -1906,6 +1926,174 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const last = state.history[state.history.length - 1];
       ctx.fillStyle = '#fbbf24';
       ctx.beginPath(); ctx.arc(xAt(last.month), yAt(last.playerCap), 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // ===== 太空背景半透明 K 线（沪深300 月 K）=====
+    // 以很低的透明度铺在星海（cosmos 画布）与卡片之间：不打开「大盘」也能一眼看清指数走势，
+    // 同时不抢星际迷航背景氛围（canvas pointer-events:none；只在 playing 屏显示，setup/结算自动隐藏）。
+    const KL = { canvas: null, ctx: null, w: 0, h: 0, dpr: 0 };
+    const KL_UP = '248,113,113';   // 红涨（A 股习惯）
+    const KL_DOWN = '52,211,153';  // 绿跌
+    // 由每周收盘指数（state.indexWeeks，4 周 = 1 月）合成月度 K 线 {o,h,l,c,m}；
+    // 没有周度记录的月份用月末收盘（state.indexHistory）兜底（无影线实体）。
+    function klineMonthlyBars() {
+      const out = [];
+      const weeks = state.indexWeeks || [];
+      const hist = state.indexHistory || [];
+      const full = Math.floor(weeks.length / WEEKS_PER_MONTH);
+      for (let m = 0; m < full; m++) {
+        const base = m * WEEKS_PER_MONTH;
+        const o = m === 0 ? (hist[0] || 1000) : weeks[base - 1];
+        let hi = o, lo = o, c = o;
+        for (let j = 0; j < WEEKS_PER_MONTH; j++) {
+          const v = weeks[base + j];
+          if (v > hi) hi = v;
+          if (v < lo) lo = v;
+          c = v;
+        }
+        out.push({ o, h: hi, l: lo, c, m, partial: false });
+      }
+      const monthsWithClose = Math.max(0, hist.length - 1);
+      for (let m = out.length; m < monthsWithClose; m++) {
+        const o = hist[m], c = hist[m + 1];
+        out.push({ o, h: Math.max(o, c), l: Math.min(o, c), c, m, partial: false });
+      }
+      return out;
+    }
+
+    function drawKline() {
+      if (!KL.canvas) {
+        KL.canvas = document.getElementById('kline-canvas');
+        if (!KL.canvas) return;
+        KL.ctx = KL.canvas.getContext('2d');
+      }
+      const cv = KL.canvas, ctx = KL.ctx;
+      // 只在游戏进行中（playing）显示；开局页/结算页隐藏
+      if (state.screen !== 'playing') {
+        if (cv.style.display !== 'none') cv.style.display = 'none';
+        return;
+      }
+      if (cv.style.display === 'none') cv.style.display = 'block';
+      const w = window.innerWidth, h = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (KL.w !== w || KL.h !== h || KL.dpr !== dpr) {
+        KL.w = w; KL.h = h; KL.dpr = dpr;
+        cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const bars = klineMonthlyBars();
+      if (!bars.length) return;
+
+      // 绘图区：紧贴顶栏下沿 → 底部驾驶栏上沿（按真实 DOM 位置量，窄屏顶栏/底栏折行也不被遮挡）；
+      // 卡片是半透明的，K 线从四周和卡片背后淡淡透出
+      const narrow = w < 640;
+      const padX = narrow ? 12 : 24;
+      const tbEl = document.getElementById('top-bar'), ckEl = document.getElementById('cockpit-root');
+      const tbR = tbEl ? tbEl.getBoundingClientRect() : null;
+      const ckR = ckEl ? ckEl.getBoundingClientRect() : null;
+      const tbBottom = tbR && tbR.height > 0 ? tbR.bottom : 56;
+      const ckTop = ckR && ckR.height > 0 ? ckR.top : h - 96;
+      const x0 = padX, x1 = w - padX;
+      const y0 = Math.max(54, Math.round(tbBottom) + 14);
+      const y1 = Math.max(y0 + 140, Math.min(h - 36, Math.round(ckTop) - 12));
+      const cw = x1 - x0, ch = y1 - y0;
+
+      // 显示根数随宽度自适应（约 13px 一根），最多 60 根、最少 16 根；根数少时靠右对齐
+      const maxBars = Math.max(16, Math.min(60, Math.floor(cw / 13)));
+      const view = bars.slice(-maxBars);
+      const n = view.length;
+      let hi = -Infinity, lo = Infinity;
+      for (const b of view) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
+      if (!(hi > lo)) { hi = lo * 1.02 + 1; lo = Math.max(0, lo * 0.98); }
+      const padV = (hi - lo) * 0.09;
+      const vTop = hi + padV, vBot = Math.max(0, lo - padV);
+      const slot = cw / maxBars;
+      const bw = Math.max(2.2, Math.min(15, slot * 0.56));
+      const xOf = i => x0 + (maxBars - n + i + 0.5) * slot;
+      const yOf = v => y0 + (1 - (v - vBot) / (vTop - vBot)) * ch;
+
+      // 极淡的横向网格 + 上下沿指数刻度
+      ctx.font = '10px sans-serif';
+      ctx.lineWidth = 1;
+      ctx.textAlign = 'left';
+      for (let g = 0; g <= 4; g++) {
+        const v = vBot + (vTop - vBot) * g / 4;
+        const y = Math.round(yOf(v)) + 0.5;
+        ctx.strokeStyle = 'rgba(148,163,184,0.055)';
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+        if (g === 0 || g === 4) {
+          ctx.fillStyle = 'rgba(148,163,184,0.28)';
+          ctx.fillText(Math.round(v).toLocaleString('en-US'), x0 + 1, g === 0 ? y - 5 : y + 27);
+        }
+      }
+
+      // 年龄刻度：每满 1 年一条细线（间距不够时按 2/4 年抽稀；60 岁退休线标琥珀色）
+      const yearPx = slot * 12;
+      const yearStep = yearPx >= 44 ? 1 : (yearPx >= 22 ? 2 : 4);
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < n; i++) {
+        const mm = view[i].m + 1;
+        if (mm % 12 !== 0) continue;
+        const yr = mm / 12;
+        if (yr % yearStep !== 0) continue;
+        const age = START_AGE + yr;
+        const x = Math.round(xOf(i)) + 0.5;
+        const retire = age === RETIRE_AGE;
+        ctx.strokeStyle = retire ? 'rgba(251,191,36,0.13)' : 'rgba(148,163,184,0.07)';
+        ctx.beginPath(); ctx.moveTo(x, y0 + 14); ctx.lineTo(x, y1); ctx.stroke();
+        ctx.fillStyle = retire ? 'rgba(251,191,36,0.40)' : 'rgba(148,163,184,0.30)';
+        ctx.fillText(`${age}岁`, x, y1 - 5);
+      }
+      ctx.textAlign = 'left';
+
+      // 蜡烛：红涨绿跌，压低透明度融进星海；未走完的当月（partial）更淡
+      for (let i = 0; i < n; i++) {
+        const b = view[i];
+        const up = b.c >= b.o;
+        const rgb = up ? KL_UP : KL_DOWN;
+        const x = Math.round(xOf(i)) + 0.5;
+        const yO = yOf(b.o), yC = yOf(b.c), yH = yOf(b.h), yL = yOf(b.l);
+        ctx.strokeStyle = `rgba(${rgb},${b.partial ? 0.20 : 0.30})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
+        const yT = Math.min(yO, yC), hgt = Math.max(1.4, Math.abs(yC - yO));
+        const bx = Math.round(xOf(i) - bw / 2), bwUse = Math.max(2, Math.round(bw));
+        ctx.fillStyle = `rgba(${rgb},${b.partial ? 0.10 : 0.16})`;
+        ctx.fillRect(bx, yT, bwUse, hgt);
+        ctx.strokeStyle = `rgba(${rgb},${b.partial ? 0.24 : 0.36})`;
+        ctx.strokeRect(bx + 0.5, yT + 0.5, Math.max(1, bwUse - 1), Math.max(1, hgt - 1));
+      }
+
+      // 6 月均线（淡白细线）：一眼看出趋势方向
+      ctx.beginPath();
+      let started = false;
+      const closes = bars.map(b => b.c);
+      const offset = bars.length - n;
+      for (let i = 0; i < n; i++) {
+        const gi = offset + i;
+        if (gi < 5) continue;
+        let sum = 0;
+        for (let j = gi - 5; j <= gi; j++) sum += closes[j];
+        const x = xOf(i), y = yOf(sum / 6);
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(226,232,240,0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // 左上角说明 + 右侧最新点位（都很淡）
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(203,213,225,0.34)';
+      ctx.fillText(`沪深300 · 月K线 · 近 ${n} 月`, x0 + 2, y0 + 12);
+      const lastBar = view[n - 1];
+      const lastY = yOf(lastBar.c);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = lastBar.c >= lastBar.o ? 'rgba(248,113,113,0.55)' : 'rgba(52,211,153,0.55)';
+      ctx.fillText(Math.round(lastBar.c).toLocaleString('en-US'), x1 - 2, Math.max(y0 + 24, Math.min(y1 - 18, lastY - 5)));
+      ctx.textAlign = 'left';
     }
 
     function drawScatter() {
@@ -2027,6 +2215,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       renderMarketPanel();
       renderStage();
       renderCockpit();
+      drawKline();
     }
 
     function renderTopBar() {
@@ -2201,7 +2390,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
           <div class="space-y-1">
             <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>净值航迹 · 年龄 24→100 岁（对数）</span>
+              <span>净值航迹 · 年龄 24→100 岁（绝对值）</span>
               <span><span class="text-amber-300">■ 你</span> · <span class="text-emerald-400">╌ 前5%</span></span>
             </div>
             <canvas id="scoreboard-chart" class="w-full block"></canvas>
@@ -2841,7 +3030,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
             <div class="space-glass-strong rounded-2xl p-4 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-semibold text-white">净值航迹 · 横轴年龄 24→100 岁（对数坐标 · 每年 1 个采样点）</span>
+                <span class="font-semibold text-white">净值航迹 · 横轴年龄 24→100 岁（绝对值坐标 · 线性金额轴 · 每年 1 个采样点）</span>
                 <span class="text-slate-400"><span class="text-amber-300">━ 你</span> · <span class="text-emerald-400">╌ 前5%</span> · <span>╌ 中位数</span></span>
               </div>
               <canvas id="debrief-trajectory" class="w-full block"></canvas>
@@ -3050,6 +3239,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       resizeCosmos();
       if (state.scoreboardOpen) drawTrajectory('scoreboard-chart', 105);
       if (state.marketPanelOpen) drawMarketChart();
+      drawKline();
       if (state.screen === 'debrief') { drawTrajectory('debrief-trajectory', 168); drawScatter(); drawParallel(); }
     });
 
