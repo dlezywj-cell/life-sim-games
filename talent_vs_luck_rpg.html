@@ -192,7 +192,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       100% { transform: translate(-50%, -14px) scale(1); opacity: 0; }
     }
     .fx-toast {
-      position: absolute; left: 50%; top: calc(41% + 112px); transform: translateX(-50%);
+      position: absolute; left: 50%; top: calc(41% + 172px); transform: translateX(-50%);
       padding: 5px 14px; border-radius: 999px; white-space: nowrap;
       font-size: 12px; font-weight: 600; color: #f8fafc; font-variant-numeric: tabular-nums;
       background: rgba(8, 14, 30, 0.86); border: 1px solid rgba(var(--fx-rgb), 0.55);
@@ -216,8 +216,37 @@ Check your Browserslist config to be sure that your targets are set up correctly
       100% { transform: scale(1); opacity: 1; }
     }
     .anim-cap-pop { display: inline-block; animation: fxLabelPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    /* 事件自动暂停/单步时：撞击效果定格保留，直到用户继续（单步/调速/重开） */
+    @keyframes fxBadgeHold {
+      0%   { transform: translate(-50%, -50%) scale(0.55); opacity: 0; filter: blur(6px); }
+      60%  { transform: translate(-50%, -50%) scale(1.06); opacity: 1; filter: blur(0); }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; filter: blur(0); }
+    }
+    @keyframes fxBadgeBreath {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50%      { transform: translate(-50%, -50%) scale(1.035); }
+    }
+    @keyframes fxRingHold {
+      0%   { transform: translate(-50%, -50%) scale(0.22); opacity: 0; }
+      35%  { opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(1.95); opacity: 0.55; }
+    }
+    @keyframes fxRing2Hold {
+      0%   { transform: translate(-50%, -50%) scale(0.15); opacity: 0; }
+      40%  { opacity: 0.75; }
+      100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0.4; }
+    }
+    @keyframes fxToastHold {
+      0%   { transform: translate(-50%, 10px) scale(0.94); opacity: 0; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+    .fx-layer.fx-hold .fx-badge { animation: fxBadgeHold 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, fxBadgeBreath 2.8s 0.55s ease-in-out infinite; }
+    .fx-layer.fx-hold .fx-ring { animation: fxRingHold 0.7s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+    .fx-layer.fx-hold .fx-ring.fx-ring-2 { animation: fxRing2Hold 0.7s 0.08s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+    .fx-layer.fx-hold .fx-toast { animation: fxToastHold 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
     @media (prefers-reduced-motion: reduce) {
-      .fx-ring, .fx-badge, .fx-toast, .anim-event-card, .fx-glow, .anim-cap-pop { animation-duration: 0.01ms !important; animation-delay: 0s !important; }
+      .fx-ring, .fx-badge, .fx-toast, .anim-event-card, .fx-glow, .anim-cap-pop,
+      .fx-layer.fx-hold .fx-badge, .fx-layer.fx-hold .fx-ring, .fx-layer.fx-hold .fx-ring.fx-ring-2, .fx-layer.fx-hold .fx-toast { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
     }
   </style>
 </head>
@@ -602,6 +631,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       pulse: null,    // 中心准星脉冲（事件发生后短暂染色放大）
       surge: 0,       // 事件瞬间的星流加速
       retireMix: 0,   // 0 彩色星海 → 1 退休后的灰调背景
+      fxHold: false,  // 事件暂停时冻结撞击环/粒子/准星脉冲，停在中段
       lastT: 0,       // 上一帧时间戳（ms）
       speed: 1.0,
       targetSpeed: 1.0,
@@ -686,10 +716,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
     function clearMainFx() {
       const layer = document.getElementById('fx-layer');
-      if (layer) layer.innerHTML = '';
+      if (layer) { layer.innerHTML = ''; layer.classList.remove('fx-hold'); }
       cosmos.bursts.length = 0;
       cosmos.pulse = null;
       cosmos.surge = 0;
+      cosmos.fxHold = false;
       if (capRollRaf) { cancelAnimationFrame(capRollRaf); capRollRaf = null; }
     }
 
@@ -699,6 +730,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const fx = FX_PALETTE[type];
       if (!layer || !fx) return;
       const seq = ++fxSeq;
+      const hold = !!meta.hold;
+      layer.classList.toggle('fx-hold', hold);
       let delta = '', toast = '';
       if (type === 'lucky_hit') {
         delta = `×${Number(meta.mult || 2).toFixed(2)}`;
@@ -728,7 +761,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
         </div>
         <div class="fx-toast" style="--fx-rgb:${fx.rgb}">${toast}</div>
       `;
-      setTimeout(() => { if (seq === fxSeq) layer.innerHTML = ''; }, 2150);
+      if (hold) cosmos.fxHold = true; // 定格保留，直到继续/单步/调速时 clearMainFx
+      else setTimeout(() => { if (seq === fxSeq) layer.innerHTML = ''; }, 2150);
     }
 
     // 事件卡片里的资产数字滚动（capBefore → capAfter）
@@ -918,7 +952,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const fxCx = w * 0.5, fxCy = h * 0.41;
       for (let i = cosmos.bursts.length - 1; i >= 0; i--) {
         const b = cosmos.bursts[i];
-        b.t += dtMs;
+        // 暂停定格：让撞击环/粒子扩散到中段后停住（而不是回到起点或消失）
+        if (cosmos.fxHold) b.t = Math.min(b.t + dtMs, b.dur * 0.42);
+        else b.t += dtMs;
         if (b.t < 0) continue;
         const p = b.t / b.dur;
         if (p >= 1) { cosmos.bursts.splice(i, 1); continue; }
@@ -947,7 +983,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       // 事件后的中心准星脉冲
       if (cosmos.pulse) {
-        cosmos.pulse.t += dtMs;
+        if (cosmos.fxHold) cosmos.pulse.t = Math.min(cosmos.pulse.t + dtMs, cosmos.pulse.dur * 0.5);
+        else cosmos.pulse.t += dtMs;
         const pp = cosmos.pulse.t / cosmos.pulse.dur;
         if (pp >= 1) { cosmos.pulse = null; }
         else {
@@ -1234,16 +1271,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
         rankAfter: stats.rank,
       };
 
-      if (visualFeedback && eventType !== 'calm') {
+      // 事件是否会被自动暂停（任何倍速下都成立）与本步是否终结这一生
+      const willPause = hitImportant && state.autoPauseOnEvent && state.speedId > 0;
+      const endsRun = !pa.alive || state.month >= TOTAL_MONTHS;
+      if (eventType !== 'calm' && (visualFeedback || willPause)) {
         spawnFlyBy(eventType);
         spawnBurst(eventType);
         triggerFlash(eventType);
         const fxPal = FX_PALETTE[eventType];
         if (fxPal) {
-          const big = eventType === 'lucky_hit' || eventType === 'fatal';
+          const big = eventType === 'lucky_hit' || eventType === 'fatal' || eventType === 'retire';
           cosmos.pulse = { rgb: fxPal.rgb, t: 0, dur: big ? 950 : 760 };
           cosmos.surge = big ? 0.95 : 0.55;
-          if (state.speedId <= 1) {
+          const showDom = state.speedId <= 1 || willPause;
+          // 停在事件上（自动暂停或单步）时：撞击效果 + 徽记定格保留到用户继续；
+          // 结算（绝症/自然离世）让动画自动淡出；高速且关闭自动暂停时只留 canvas 环
+          const hold = !endsRun && (willPause || state.speedId === 0);
+          if (showDom) {
             playMainFx(eventType, {
               before: capBefore,
               after: pa.capital,
@@ -1252,6 +1296,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
               age: evAge,
               cause: evCause,
               pension: evPension,
+              hold,
             });
           }
         }
@@ -1272,6 +1317,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
     function advanceSingle() {
       if (state.screen !== 'playing') return;
+      clearMainFx(); // 上一步定格的撞击效果先收起
       setSpeed(0);
       cosmos.targetSpeed = 3.2;
       stepOneMonth(true);
@@ -1290,6 +1336,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
     function setSpeed(speedId) {
       stopTimer();
+      if (speedId > 0) clearMainFx(); // 继续播放时收起定格的事件撞击效果
       state.speedId = speedId;
       if (speedId > 0) state.lastSpeedId = speedId;
       const mode = SPEED_MODES.find(m => m.id === speedId) || SPEED_MODES[0];
@@ -1967,13 +2014,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const fxPal = ev.type !== 'calm' ? FX_PALETTE[ev.type] : null;
         const fxStyle = fxPal ? `style="--fx-rgb:${fxPal.rgb}"` : '';
         const willRoll = !!fxPal && ev.capBefore !== ev.capAfter;
-        const retired = isRetired();
-        const retiredTag = retired
+        // 退休提示只在 60 岁当月（第 432 个月）展示一次，之后不再常驻占位
+        const isRetireMonth = state.month === RETIRE_MONTH;
+        const retireMonthTag = isRetireMonth
           ? `<div class="mt-auto mb-2 px-3 py-1 rounded-full text-[11px] font-medium bg-slate-800/85 text-slate-300 border border-slate-500/50 text-center">60 岁退休 · 绿球已消失，往后再无翻倍机会</div>`
           : '';
         root.innerHTML = `
-          ${retiredTag}
-          <div class="w-full max-w-xl ${retired ? '' : 'mt-auto'} pb-2 ${fxPal ? 'anim-event-card' : 'anim-fade-up'}">
+          ${retireMonthTag}
+          <div class="w-full max-w-xl ${isRetireMonth ? '' : 'mt-auto'} pb-2 ${fxPal ? 'anim-event-card' : 'anim-fade-up'}">
             <div class="space-glass rounded-2xl p-4 border ${borderCls} space-y-2 ${fxPal ? 'fx-glow' : ''}" ${fxStyle}>
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -2163,6 +2211,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         stopTimer();
         state.speedId = 0; // 仅本次快进不触发自动暂停；不动用户的「遇绿球/疾病暂停」开关
         state.scoreboardOpen = false;
+        clearMainFx();
         while (state.screen === 'playing' && state.month < TOTAL_MONTHS) {
           stepOneMonth(false);
         }
