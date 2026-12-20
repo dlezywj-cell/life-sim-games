@@ -141,6 +141,82 @@ Check your Browserslist config to be sure that your targets are set up correctly
       opacity: 0;
     }
     .flash-active { animation: vignettePulse 0.75s ease-out forwards; }
+
+    /* ===== 异动弹出（市场单月大涨/大跌）：徽记 + 胶囊 + 定格读秒（弹出不暂停 4 秒） ===== */
+    .fx-layer { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .fx-veil { position: absolute; inset: 0; opacity: 0; animation: fxVeilIn 0.3s ease-out forwards; background: radial-gradient(circle at 50% 44%, rgba(var(--fx-rgb), 0.22) 0%, rgba(3, 6, 18, 0.58) 56%, rgba(3, 6, 18, 0.72) 100%); }
+    .fx-layer.fx-hold .fx-veil { animation: none; opacity: 1; }
+    @keyframes fxVeilIn { from { opacity: 0; } to { opacity: 1; } }
+    .fx-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: -8vh; padding: 0 12px; }
+    .fx-orb { position: relative; width: 158px; height: 158px; flex: none; }
+    .fx-ring {
+      position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+      border: 2px solid rgba(var(--fx-rgb), 0.95);
+      box-shadow: 0 0 24px rgba(var(--fx-rgb), 0.75), inset 0 0 24px rgba(var(--fx-rgb), 0.35);
+      animation: fxRing 0.95s cubic-bezier(0.16, 0.9, 0.3, 1) forwards;
+    }
+    .fx-ring.fx-ring-2 { width: 110px; height: 110px; margin: -55px 0 0 -55px; border-width: 1px; animation: fxRing2 0.8s 0.1s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+    @keyframes fxRing { 0% { transform: scale(0.18); opacity: 0; } 12% { opacity: 0.95; } 100% { transform: scale(2.8); opacity: 0; } }
+    @keyframes fxRing2 { 0% { transform: scale(0.1); opacity: 0; } 18% { opacity: 0.7; } 100% { transform: scale(1.9); opacity: 0; } }
+    @keyframes fxRingHold { 0% { transform: scale(0.22); opacity: 0; } 35% { opacity: 0.95; } 100% { transform: scale(1.95); opacity: 0.55; } }
+    @keyframes fxRing2Hold { 0% { transform: scale(0.15); opacity: 0; } 40% { opacity: 0.75; } 100% { transform: scale(1.5); opacity: 0.4; } }
+    @keyframes fxBadgeIn {
+      0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0; filter: blur(8px); }
+      15% { transform: translate(-50%, -50%) scale(1.14); opacity: 1; filter: blur(0); }
+      28% { transform: translate(-50%, -50%) scale(0.97); }
+      40% { transform: translate(-50%, -50%) scale(1.02); }
+      84% { transform: translate(-50%, -50%) scale(1.02); opacity: 1; }
+      100% { transform: translate(-50%, -56%) scale(1.1); opacity: 0; filter: blur(2px); }
+    }
+    @keyframes fxBadgeHold {
+      0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0; filter: blur(6px); }
+      60% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; filter: blur(0); }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; filter: blur(0); }
+    }
+    @keyframes fxBadgeBreath { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.035); } }
+    .fx-badge {
+      position: absolute; left: 50%; top: 50%; width: 158px; height: 158px; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      background: radial-gradient(circle at 50% 36%, rgba(var(--fx-rgb), 0.30) 0%, rgba(10, 17, 34, 0.92) 56%, rgba(6, 12, 26, 0.95) 100%);
+      border: 1.5px solid rgba(var(--fx-rgb), 0.8);
+      box-shadow: 0 0 42px rgba(var(--fx-rgb), 0.55), 0 0 0 6px rgba(var(--fx-rgb), 0.08), inset 0 0 30px rgba(var(--fx-rgb), 0.22);
+      animation: fxBadgeIn 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      will-change: transform, opacity;
+    }
+    .fx-badge-delta {
+      font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -0.02em;
+      color: rgb(var(--fx-ink, var(--fx-rgb))); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 22px rgba(var(--fx-rgb), 0.72);
+      font-variant-numeric: tabular-nums; padding: 0 10px; text-align: center;
+    }
+    .fx-badge-word { font-size: 12px; line-height: 1.25; letter-spacing: 0.08em; font-weight: 700; color: rgb(var(--fx-ink, var(--fx-rgb))); opacity: 0.98; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95), 0 0 10px rgba(var(--fx-rgb), 0.5); padding: 0 4px; text-align: center; white-space: nowrap; }
+    @keyframes fxToastIn {
+      0% { transform: translateY(12px) scale(0.92); opacity: 0; }
+      16% { transform: translateY(0) scale(1.03); opacity: 1; }
+      30% { transform: translateY(0) scale(1); }
+      80% { opacity: 1; }
+      100% { transform: translateY(-14px) scale(1); opacity: 0; }
+    }
+    @keyframes fxToastHold { 0% { transform: translateY(10px) scale(0.94); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+    .fx-toast {
+      max-width: min(90vw, 470px); padding: 8px 16px; border-radius: 16px; text-align: center;
+      font-size: 12px; line-height: 1.5; font-weight: 600; color: #f8fafc; font-variant-numeric: tabular-nums;
+      background: rgba(6, 11, 24, 0.94); border: 1px solid rgba(var(--fx-rgb), 0.60);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 18px rgba(var(--fx-rgb), 0.22);
+      animation: fxToastIn 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .fx-toast-main { display: block; }
+    .fx-dwell { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; color: rgb(var(--fx-rgb)); font-weight: 700; }
+    .fx-dwell-bar { display: inline-block; width: 54px; height: 4px; border-radius: 999px; background: rgba(var(--fx-rgb), 0.24); overflow: hidden; }
+    .fx-dwell-bar > i { display: block; height: 100%; width: 100%; border-radius: 999px; background: rgb(var(--fx-rgb)); transform-origin: left center; animation: fxDwellBar 4s linear forwards; }
+    @keyframes fxDwellBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    .fx-layer.fx-hold .fx-badge { animation: fxBadgeHold 0.55s cubic-bezier(0.22, 1, 0.36, 1) both, fxBadgeBreath 2.8s 0.55s ease-in-out infinite; }
+    .fx-layer.fx-hold .fx-ring { animation: fxRingHold 0.7s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+    .fx-layer.fx-hold .fx-ring.fx-ring-2 { animation: fxRing2Hold 0.7s 0.08s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+    .fx-layer.fx-hold .fx-toast { animation: fxToastHold 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @media (prefers-reduced-motion: reduce) {
+      .fx-badge, .fx-ring, .fx-toast, .fx-veil, .fx-dwell-bar,
+      .fx-layer.fx-hold .fx-badge, .fx-layer.fx-hold .fx-ring, .fx-layer.fx-hold .fx-ring.fx-ring-2, .fx-layer.fx-hold .fx-toast { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+    }
       @media (min-width: 1180px) { .drawer-shift { margin-right: 396px; } }
   </style>
 </head>
@@ -152,6 +228,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
   <!-- Encounter Impact Flash -->
   <div id="impact-flash" class="flash-overlay"></div>
+
+  <!-- 异动弹出层（市场单月大涨/大跌：徽记 + 胶囊 + 定格读秒） -->
+  <div id="fx-layer" class="fx-layer"></div>
 
   <!-- Foreground UI Shell -->
   <div class="relative z-20 min-h-screen flex flex-col justify-between p-3 sm:p-5">
@@ -205,6 +284,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
       { id: 3, label: '20×', ms: 60, weeksPerTick: 4, starSpeed: 9.0 },
       { id: 4, label: '极速', ms: 35, weeksPerTick: 12, starSpeed: 16.0 },
     ];
+
+    // 月度异动：单月指数涨跌 z = 月涨跌 ÷ 月波动 sigmaM；|z| ≥ 1.9（约 ±11%～12%）触发「大涨/大跌」弹窗。
+    // SIGMA_M 与第三作均衡市场同一校准（沪深300 月度波动约 6.12%）。
+    const SIGMA_M = 0.0612;
+    const EVENT_Z = 1.9; // 单月 |z| ≥ 1.9 视为大涨/大跌（约 ±11%～12%）
+    const FX_DWELL_MS = 4000; // 「弹出不暂停」：异动弹出后定格读秒 4 秒，再按原速继续
 
     // ---- 随机数与格式化 ----
     function randn() {
@@ -282,6 +367,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       speedId: 0,
       lastSpeedId: 1,
       autoContinue: false,
+      autoPauseOnEvent: true, // 遇大涨/大跌：true=停在弹窗等你继续；false=弹出不暂停，定格 4 秒后按原速继续
       allocPct: 60,      // 决策滑块当前值（%）
       lastAllocPct: 60,  // 最近一次确认的仓位（%）
       cash: INITIAL_CAPITAL,
@@ -297,6 +383,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       lastMonth: null,
       ledger: null,
       monthStartTotal: INITIAL_CAPITAL,
+      monthStartIndex: INDEX_START, // 本月月初的沪深300 点位（算单月指数涨跌与异动 z 值）
       totals: { salary: 0, expense: 0, saved: 0 },
       stats: {
         peakTotal: INITIAL_CAPITAL, maxDD: 0,
@@ -382,6 +469,104 @@ Check your Browserslist config to be sure that your targets are set up correctly
       requestAnimationFrame(drawBg);
     }
 
+    // =========================================================================
+    //  异动弹出层（市场单月大涨/大跌）：徽记 + 胶囊 + 定格读秒 / 暂停等待继续
+    //  开关「遇大涨/大跌暂停」：勾选 = 停在弹窗，等你确认下月仓位继续；
+    //  取消 = 弹出不暂停，徽记与撞击效果定格 4 秒（读秒），到点收起并按原速继续。
+    // =========================================================================
+    const FX_PALETTE = {
+      meltup:   { rgb: '244,63,94',  ink: '255,228,230', word: '市场 · 单月大涨' },
+      meltdown: { rgb: '16,185,129', ink: '209,250,229', word: '市场 · 单月大跌' },
+    };
+    let fxSeq = 0;
+    let fxDwellTimer = null, fxDwellSpeed = 0, fxCountTimer = null;
+    let fxSuppressed = false; // 快进到退休（jumpToEnd）期间：只推进不出弹窗、不定格
+
+    function clearMainFx() {
+      const layer = document.getElementById('fx-layer');
+      if (layer) { layer.innerHTML = ''; layer.className = 'fx-layer'; layer.removeAttribute('style'); }
+      stopFxCountdown();
+    }
+    function stopFxCountdown() {
+      if (fxCountTimer) { clearInterval(fxCountTimer); fxCountTimer = null; }
+    }
+    function startFxCountdown(ms) {
+      stopFxCountdown();
+      const endsAt = Date.now() + ms;
+      const paint = () => {
+        const left = Math.max(0, endsAt - Date.now());
+        const txt = left > 0 ? `${Math.ceil(left / 1000)} 秒后继续` : '正在继续…';
+        document.querySelectorAll('#fx-layer [data-fx-count]').forEach(el => { el.textContent = txt; });
+      };
+      paint();
+      fxCountTimer = setInterval(() => { paint(); if (Date.now() >= endsAt) stopFxCountdown(); }, 100);
+    }
+    function cancelFxDwell() {
+      if (fxDwellTimer) { clearTimeout(fxDwellTimer); fxDwellTimer = null; }
+      fxDwellSpeed = 0;
+    }
+    function startFxDwell(speedId) {
+      if (fxDwellTimer) { clearTimeout(fxDwellTimer); fxDwellTimer = null; }
+      fxDwellSpeed = speedId;
+      fxDwellTimer = setTimeout(() => {
+        fxDwellTimer = null;
+        // 只有仍停在这一档、对局还在进行才自动继续（用户中途确认/暂停/调速/离开会先取消本计时）
+        if (state.screen !== 'playing' || state.speedId !== fxDwellSpeed || fxDwellSpeed <= 0) return;
+        const sp = fxDwellSpeed; fxDwellSpeed = 0;
+        if (state.phase !== 'decide') return;
+        clearMainFx(); // 收起定格弹窗与读秒
+        if (state.autoContinue) {
+          // 自动沿用仓位：接着走完月初流程并按原速继续
+          applyAllocation(state.allocPct, true);
+          startTimer();
+          renderAll();
+        }
+        // autoContinue 关闭：本就停在月初决策界面，收起弹窗后等玩家确认本月仓位即可
+      }, FX_DWELL_MS);
+    }
+    // 弹出异动：type = meltup / meltdown；meta = { idxRet（指数单月涨跌）, z, acctRet（账户单月）, alloc, hold, dwell（毫秒） }
+    function showBigMoveFx(type, meta = {}) {
+      const layer = document.getElementById('fx-layer');
+      const fx = FX_PALETTE[type];
+      if (!layer || !fx) return;
+      const seq = ++fxSeq;
+      const hold = !!meta.hold;
+      const dwell = meta.dwell ? Math.max(0, Number(meta.dwell)) : 0;
+      const dwellSec = dwell ? Math.ceil(dwell / 1000) : 0;
+      if (!dwell) stopFxCountdown();
+      layer.className = 'fx-layer' + (hold ? ' fx-hold' : '') + (dwell ? ' fx-dwell-on' : ' fx-paused');
+      layer.style.setProperty('--fx-rgb', fx.rgb);
+      layer.style.setProperty('--fx-ink', fx.ink);
+      const idxRet = Number(meta.idxRet) || 0;
+      const acctRet = Number(meta.acctRet) || 0;
+      const z = Number(meta.z) || 0;
+      const alloc = Number(meta.alloc) || 0;
+      const delta = `${idxRet >= 0 ? '+' : '−'}${Math.abs(idxRet * 100).toFixed(1)}%`;
+      const acctTxt = alloc > 0
+        ? `你的账户 ${fmtPct(acctRet)}（仓位 ${alloc}%）`
+        : `你空仓观望，账户 ${fmtPct(acctRet)}`;
+      const main = `沪深300 单月 ${fmtPct(idxRet)}（${z >= 0 ? '+' : '−'}${Math.abs(z).toFixed(1)} 倍月波动）· ${acctTxt}`;
+      const tail = dwell
+        ? `<span class="fx-dwell"><span data-fx-count>${dwellSec} 秒后继续</span><span class="fx-dwell-bar"><i style="animation-duration:${dwell}ms"></i></span></span>`
+        : (hold ? `<span class="fx-dwell"><span>已暂停 · 点「确认仓位」或按 Enter / 空格 继续</span></span>` : '');
+      layer.innerHTML = `
+        <div class="fx-veil"></div>
+        <div class="fx-stage">
+          <div class="fx-orb">
+            <div class="fx-ring"></div>
+            <div class="fx-ring fx-ring-2"></div>
+            <div class="fx-badge">
+              <div class="fx-badge-delta">${delta}</div>
+              <div class="fx-badge-word">${fx.word}</div>
+            </div>
+          </div>
+          <div class="fx-toast"><span class="fx-toast-main">${main}</span>${tail}</div>
+        </div>
+      `;
+      if (dwell) startFxCountdown(dwell);
+      else if (!hold) setTimeout(() => { if (seq === fxSeq) clearMainFx(); }, 2150);
+    }
+
     function triggerFlash(r) {
       const el = document.getElementById('impact-flash');
       if (!el) return;
@@ -395,10 +580,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
     // =========================================================================
     //  Game flow
     // =========================================================================
-    function stopTimer() { if (playTimer) { clearInterval(playTimer); playTimer = null; } }
+    function stopTimer() { if (playTimer) { clearInterval(playTimer); playTimer = null; } cancelFxDwell(); }
 
     function startRun() {
       stopTimer();
+      clearMainFx();
+      fxSuppressed = false;
       state = {
         ...state,
         screen: 'playing',
@@ -413,6 +600,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         monthlyHistory: [], allocHistory: [],
         lastWeek: null, lastMonth: null, ledger: null,
         monthStartTotal: INITIAL_CAPITAL,
+        monthStartIndex: INDEX_START,
         totals: { salary: 0, expense: 0, saved: 0 },
         stats: {
           peakTotal: INITIAL_CAPITAL, maxDD: 0,
@@ -434,6 +622,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       state.phase = 'decide';
       state.weekInMonth = 0;
       state.weekReturns = [];
+      state.monthStartIndex = state.market.index; // 本月月初的沪深300 点位（月结算单月指数涨跌与异动 z 值）
       const salary = salaryAt(state.month);
       const expense = Math.round(salary * (1 - SAVE_RATE));
       const saved = salary - expense;
@@ -468,6 +657,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
     function confirmAllocation() {
       if (state.screen !== 'playing' || state.phase !== 'decide') return;
+      clearMainFx(); // 若正停在异动弹窗（暂停等待继续）：确认即收起弹窗
       applyAllocation(state.allocPct, false);
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       if (state.speedId > 0) startTimer();
@@ -501,6 +691,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const total = state.cash + state.stock;
       const ret = state.monthStartTotal > 0 ? total / state.monthStartTotal - 1 : 0;
       const alloc = state.allocHistory.length ? state.allocHistory[state.allocHistory.length - 1] : 0;
+      // 本月沪深300 涨跌与异动强度 z：单月 |z| ≥ 1.9（约 ±11%～12%）算大涨/大跌
+      const idxStart = state.monthStartIndex || INDEX_START;
+      const idxRet = idxStart > 0 ? state.market.index / idxStart - 1 : 0;
+      const z = idxRet / SIGMA_M;
+      const bigMove = z >= EVENT_Z ? 'meltup' : (z <= -EVENT_Z ? 'meltdown' : null);
       state.monthlyHistory.push({
         month: state.month, total, cash: state.cash, stock: state.stock,
         alloc, ret, index: state.market.index,
@@ -509,10 +704,30 @@ Check your Browserslist config to be sure that your targets are set up correctly
       });
       if (ret >= 0) state.stats.upMonths++; else state.stats.downMonths++;
       state.monthReturns.push(ret);
-      state.lastMonth = { month: state.month, alloc, ret, total, weeks: state.weekReturns.slice() };
+      state.lastMonth = { month: state.month, alloc, ret, total, weeks: state.weekReturns.slice(), idxRet, z, bigMove };
       state.month++;
       if (state.month >= TOTAL_MONTHS) { finishLife(); return; }
       beginMonth();
+      if (bigMove && !fxSuppressed) {
+        // 异动月：弹出徽记并停在月结/下月月初决策界面（定格）
+        //  勾选「遇大涨/大跌暂停」且正在推进 → 停在弹窗，等你确认仓位或按 Enter 继续；
+        //  取消勾选（弹出不暂停）→ 仍弹出，定格读秒 4 秒后按原速自动继续；
+        //  手动单步走到月结（speedId=0）→ 同样定格保留，等你下一步操作。
+        const sp = state.speedId;
+        const wantsPause = state.autoPauseOnEvent && sp > 0;
+        const wantsDwell = !state.autoPauseOnEvent && sp > 0;
+        if (wantsPause || wantsDwell || sp === 0) {
+          if (sp > 0) stopTimer(); // 先停表（顺带取消上一轮残留的定格计时）
+          showBigMoveFx(bigMove, {
+            idxRet, z, acctRet: ret, alloc,
+            hold: true,
+            dwell: wantsDwell ? FX_DWELL_MS : 0,
+          });
+          triggerFlash(z >= 0 ? 0.05 : -0.05);
+          if (wantsDwell) startFxDwell(sp);
+          return; // 自动沿用 / 停下等你决定，都留到「继续」时再处理
+        }
+      }
       if (state.autoContinue) {
         applyAllocation(state.lastAllocPct, true);
       } else {
@@ -523,6 +738,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
     function finishLife() {
       stopTimer();
+      clearMainFx();
       state.speedId = 0;
       state.phase = 'done';
       state.screen = 'debrief';
@@ -556,12 +772,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
           stepWeek();
         }
         renderAll();
-        if (state.screen !== 'playing' || state.phase !== 'running') stopTimer();
+        // 异动定格读秒中（fxDwellTimer 已挂上）不要误停那 4 秒的继续计时
+        if (!fxDwellTimer && (state.screen !== 'playing' || state.phase !== 'running')) stopTimer();
       }, mode.ms);
     }
 
     function setSpeed(id) {
       stopTimer();
+      if (id > 0) clearMainFx(); // 继续/换挡时收起定格的异动弹窗
       state.speedId = id;
       if (id > 0) state.lastSpeedId = id;
       const mode = SPEEDS.find(s => s.id === id) || SPEEDS[0];
@@ -573,12 +791,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
     function jumpToEnd() {
       if (state.screen !== 'playing') return;
       stopTimer();
+      clearMainFx();
       state.speedId = 0;
       state.scoreboardOpen = false;
       const pct = state.lastAllocPct;
-      while (state.screen === 'playing') {
-        if (state.phase === 'decide') applyAllocation(pct, true);
-        stepWeek();
+      fxSuppressed = true; // 快进期间只推进，不弹异动、不定格
+      try {
+        while (state.screen === 'playing') {
+          if (state.phase === 'decide') applyAllocation(pct, true);
+          stepWeek();
+        }
+      } finally {
+        fxSuppressed = false;
       }
       renderAll();
     }
@@ -1006,6 +1230,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 每月工资到账，正常开销花掉一半，剩下 <span class="text-emerald-300 font-semibold">50%</span> 才能存下来。
                 每个月初由你决定：把现有资产的 <span class="text-rose-300 font-semibold">百分之多少投入股市</span>（0–100%），随后按 <span class="text-sky-300 font-semibold">每周 1 轮</span> 推进当月 4 周，周中不能调仓；60 岁退休时结算。
               </p>
+              <p class="text-[11px] sm:text-xs text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                单月沪深300 涨跌超过 <span class="text-slate-200 font-semibold">±1.9 倍月波动（约 ±11%～12%）</span> 时会弹出「大涨 / 大跌」异动：
+                默认停在弹窗等你确认下月仓位继续；在决策卡或驾驶舱取消「遇大涨/大跌暂停」，则异动仍会弹出并<span class="text-slate-200 font-semibold">定格 4 秒</span>，再按原速自动继续。
+              </p>
             </div>
             <details class="rounded-xl border border-slate-700/60 bg-slate-900/40 p-3 text-xs text-slate-300">
               <summary class="cursor-pointer font-semibold text-slate-200 select-none">沪深300 近 20 年周度特征 → 本游戏市场参数（点击展开）</summary>
@@ -1124,10 +1352,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
               </div>
 
               <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 border-t border-slate-700/50">
-                <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none order-2 sm:order-1">
-                  <input type="checkbox" ${state.autoContinue ? 'checked' : ''} onchange="GameUI.toggleAuto()" class="accent-rose-400" />
-                  之后每月自动沿用此仓位（不再逐月确认）
-                </label>
+                <div class="flex flex-col gap-1.5 order-2 sm:order-1">
+                  <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                    <input type="checkbox" ${state.autoContinue ? 'checked' : ''} onchange="GameUI.toggleAuto()" class="accent-rose-400" />
+                    之后每月自动沿用此仓位（不再逐月确认）
+                  </label>
+                  <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none" title="单月沪深300 涨跌超过 ±1.9 倍月波动（约 ±11%～12%）时弹出大涨/大跌：勾选=停下等你继续；取消=弹出定格 4 秒后按原速自动继续">
+                    <input type="checkbox" ${state.autoPauseOnEvent ? 'checked' : ''} onchange="GameUI.toggleAutoPause()" class="accent-rose-400" />
+                    遇大涨/大跌暂停（取消则弹出 4 秒后自动继续）
+                  </label>
+                </div>
                 <button onclick="GameUI.confirm()" class="order-1 sm:order-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-400 to-amber-400 text-slate-950 text-sm font-semibold hover:brightness-110 transition cursor-pointer shadow-lg shadow-rose-500/20">
                   确认仓位，开始本月 4 周 →
                 </button>
@@ -1343,6 +1577,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
               <input type="checkbox" ${state.autoContinue ? 'checked' : ''} onchange="GameUI.toggleAuto()" class="accent-rose-400" />
               每月自动沿用仓位
             </label>
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none" title="单月沪深300 涨跌超过 ±1.9 倍月波动（约 ±11%～12%）时弹出大涨/大跌：勾选=停下等你继续；取消=弹出定格 4 秒后按原速自动继续">
+              <input type="checkbox" ${state.autoPauseOnEvent ? 'checked' : ''} onchange="GameUI.toggleAutoPause()" class="accent-rose-400" />
+              遇大涨/大跌暂停
+            </label>
           </div>
           <div class="text-[11px] text-slate-500 text-center hidden sm:block">空格 / → 单步 1 周 · 1–4 调速 · P 播放/暂停 · 每月结束暂停，等你决定下月仓位</div>
         </div>
@@ -1376,6 +1614,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       restart() { startRun(); },
       toSetup() {
         stopTimer();
+        clearMainFx();
         state.screen = 'setup';
         state.scoreboardOpen = false;
         bg.target = 0.9;
@@ -1391,6 +1630,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
         updateAllocDom();
       },
       toggleAuto() { state.autoContinue = !state.autoContinue; renderAll(); },
+      toggleAutoPause() {
+        state.autoPauseOnEvent = !state.autoPauseOnEvent;
+        // 正好在 4 秒定格读秒中改成「暂停」：取消自动继续，把读秒条换成暂停提示，停在弹窗等你继续
+        if (state.autoPauseOnEvent && fxDwellTimer) {
+          cancelFxDwell();
+          stopFxCountdown();
+          const dd = document.querySelector('#fx-layer .fx-dwell');
+          if (dd) dd.innerHTML = '<span>已暂停 · 点「确认仓位」或按 Enter / 空格 继续</span>';
+          const lyr = document.getElementById('fx-layer');
+          if (lyr) lyr.className = 'fx-layer fx-hold fx-paused';
+        }
+        renderAll();
+      },
       step() { advanceSingle(); },
       setSpeed(id) { setSpeed(id); },
       toggleScoreboard() {

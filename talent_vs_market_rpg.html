@@ -193,14 +193,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
       100% { transform: translate(-50%, -14px) scale(1); opacity: 0; }
     }
     .fx-toast {
-      position: absolute; left: 50%; top: calc(var(--fx-cy, 37%) + var(--fx-off, 106px)); transform: translateX(-50%);
+      position: absolute; left: 50%; top: calc(var(--fx-cy, 37%) + var(--fx-off, 106px)); transform: translateX(-50%); width: max-content;
       padding: 5px 14px; border-radius: 999px; white-space: nowrap;
       font-size: 12px; font-weight: 600; color: #f8fafc; font-variant-numeric: tabular-nums;
       background: rgba(6, 11, 24, 0.94); border: 1px solid rgba(var(--fx-rgb), 0.60);
-    }
-    .fx-layer.fx-compact .fx-toast { display: none; }
-    .fx-layer.fx-compact .fx-badge-delta { font-size: max(16px, calc(30px * var(--fx-scale, 1))); }
-    .fx-layer.fx-compact .fx-badge-word { font-size: max(9px, calc(12px * var(--fx-scale, 1))); letter-spacing: 0.02em; }
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 18px rgba(var(--fx-rgb), 0.22);
       animation: fxToastIn 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
@@ -249,6 +245,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
     .fx-layer.fx-hold .fx-ring { animation: fxRingHold 0.7s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
     .fx-layer.fx-hold .fx-ring.fx-ring-2 { animation: fxRing2Hold 0.7s 0.08s cubic-bezier(0.16, 0.9, 0.3, 1) both; }
     .fx-layer.fx-hold .fx-toast { animation: fxToastHold 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    /* 「弹出不暂停」：徽记 + 胶囊定格 4 秒并读秒（窄屏允许胶囊折成两行） */
+    .fx-toast.fx-toast-dwell { white-space: normal; max-width: calc(100vw - 24px); text-align: center; line-height: 1.45; }
+    .fx-dwell { color: rgb(var(--fx-rgb)); font-weight: 700; }
+    /* 窄/矮屏（事件卡较高）：按实际空白等比缩小徽记与冲击环，放不下时收起胶囊，读秒改显示在徽记里 */
+    .fx-badge-count { display: none; font-size: max(8px, calc(10px * var(--fx-scale, 1))); line-height: 1.2; font-weight: 700; letter-spacing: 0.02em; color: rgb(var(--fx-ink, var(--fx-rgb))); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); opacity: 0.92; white-space: nowrap; }
+    .fx-layer.fx-compact .fx-toast { display: none; }
+    .fx-layer.fx-compact .fx-badge-count { display: block; }
+    .fx-layer.fx-compact .fx-badge-delta { font-size: max(16px, calc(30px * var(--fx-scale, 1))); }
+    .fx-layer.fx-compact .fx-badge-word { font-size: max(9px, calc(12px * var(--fx-scale, 1))); line-height: 1.25; letter-spacing: 0.02em; color: rgb(var(--fx-ink, var(--fx-rgb))); opacity: 0.98; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95), 0 0 10px rgba(var(--fx-rgb), 0.5); }
     @media (prefers-reduced-motion: reduce) {
       .fx-ring, .fx-badge, .fx-toast, .anim-event-card, .fx-glow, .anim-cap-pop,
       .fx-layer.fx-hold .fx-badge, .fx-layer.fx-hold .fx-ring, .fx-layer.fx-hold .fx-ring.fx-ring-2, .fx-layer.fx-hold .fx-toast { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
@@ -752,6 +757,41 @@ Check your Browserslist config to be sure that your targets are set up correctly
     let fxSeq = 0;
     let capRollRaf = null;
 
+    // 「弹出不暂停」：异动徽记弹出后定格 4 秒（倒计时读秒），再按原速继续往前走。
+    // 定格期间任何操作（P 暂停 / 调档 / 单步 / 重开 / 快进）都会取消待触发的继续计时。
+    const FX_DWELL_MS = 4000;
+    let fxDwellTimer = null, fxDwellSpeed = 0, fxCountTimer = null;
+    function stopFxCountdown() {
+      if (fxCountTimer) { clearInterval(fxCountTimer); fxCountTimer = null; }
+    }
+    function startFxCountdown(ms) {
+      stopFxCountdown();
+      const endsAt = Date.now() + ms;
+      const paint = () => {
+        const left = Math.max(0, endsAt - Date.now());
+        const txt = left > 0 ? `${Math.ceil(left / 1000)} 秒后继续` : '正在继续…';
+        document.querySelectorAll('#fx-layer [data-fx-count]').forEach(el => { el.textContent = txt; });
+      };
+      paint();
+      fxCountTimer = setInterval(() => { paint(); if (Date.now() >= endsAt) stopFxCountdown(); }, 100);
+    }
+    function cancelFxDwell() {
+      if (fxDwellTimer) { clearTimeout(fxDwellTimer); fxDwellTimer = null; }
+      fxDwellSpeed = 0;
+    }
+    function startFxDwell(speedId) {
+      if (fxDwellTimer) { clearTimeout(fxDwellTimer); fxDwellTimer = null; }
+      fxDwellSpeed = speedId;
+      fxDwellTimer = setTimeout(() => {
+        fxDwellTimer = null;
+        // 只有仍停在这一格挡、屏幕还在对局中才自动继续（用户中途动手会先取消本计时）
+        if (state.screen !== 'playing' || state.speedId !== fxDwellSpeed || fxDwellSpeed <= 0) return;
+        const sp = fxDwellSpeed; fxDwellSpeed = 0;
+        clearMainFx(); // 收起定格的徽记、读秒与冻结的撞击效果
+        setSpeed(sp);  // 按原速度继续往前走
+      }, FX_DWELL_MS);
+    }
+
     // canvas：冲击环 + 粒子
     function spawnBurst(type) {
       const fx = FX_PALETTE[type];
@@ -780,6 +820,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       cosmos.pulse = null;
       cosmos.surge = 0;
       cosmos.fxHold = false;
+      stopFxCountdown();
       if (capRollRaf) { cancelAnimationFrame(capRollRaf); capRollRaf = null; }
     }
 
@@ -818,14 +859,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
       layer.style.setProperty('--fx-off', Math.round(off) + 'px');
     }
 
-    // DOM：屏幕中央的大徽记 + 下方胶囊提示（仅 暂停/1× 时弹出，高速只保留 canvas 环与闪光）
-    // meta: { before, after, acctPct（账户单月 %）, mktPct（指数单月 %）, amount（医疗费）, age, cause, pension, hold }
+    // DOM：屏幕中央的大徽记 + 下方胶囊提示（暂停/1× 时弹出；关闭暂停的「弹出不暂停」同样弹出并定格读秒 4 秒）
+    // meta: { before, after, acctPct（账户单月 %）, mktPct（指数单月 %）, amount（医疗费）, age, cause, pension, hold, dwell（毫秒） }
     function playMainFx(type, meta = {}) {
       const layer = document.getElementById('fx-layer');
       const fx = FX_PALETTE[type];
       if (!layer || !fx) return;
       const seq = ++fxSeq;
       const hold = !!meta.hold;
+      // dwell > 0：弹出但不暂停——定格读秒 dwell 毫秒后按原速继续（同时 hold 定格撞击效果）
+      const dwell = meta.dwell ? Math.max(0, Number(meta.dwell)) : 0;
+      const dwellSec = dwell ? Math.ceil(dwell / 1000) : 0;
+      if (!dwell) stopFxCountdown(); // 新的非常驻动效：停掉上一轮的读秒
       // 先按当前布局量一次；事件卡内容/字体重排可能改变它的顶部，下一帧再校准两次
       layoutFxGeometry();
       requestAnimationFrame(() => { layoutFxGeometry(); requestAnimationFrame(layoutFxGeometry); });
@@ -865,11 +910,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
         <div class="fx-badge" style="--fx-rgb:${fx.rgb};--fx-ink:${fx.ink}">
           <div class="fx-badge-delta">${delta}</div>
           <div class="fx-badge-word">${fx.word}</div>
+          ${dwell ? `<div class="fx-badge-count" data-fx-count>${dwellSec} 秒后继续</div>` : ''}
         </div>
-        <div class="fx-toast" style="--fx-rgb:${fx.rgb}">${toast}</div>
+        <div class="fx-toast${dwell ? ' fx-toast-dwell' : ''}" style="--fx-rgb:${fx.rgb}">${toast}${dwell ? `<span class="fx-dwell"> · <span data-fx-count>${dwellSec} 秒后继续</span></span>` : ''}</div>
       `;
       if (hold) cosmos.fxHold = true; // 定格保留，直到继续/单步/调速时 clearMainFx
-      else setTimeout(() => { if (seq === fxSeq) layer.innerHTML = ''; }, 2150);
+      if (dwell) startFxCountdown(dwell); // 弹窗定格读秒，到点由 startFxDwell 收起并继续
+      else if (!hold) setTimeout(() => { if (seq === fxSeq) layer.innerHTML = ''; }, 2150);
     }
 
     // 事件卡片里的资产数字滚动（capBefore → capAfter）
@@ -1563,8 +1610,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       // 事件是否会被自动暂停（任何倍速下都成立）与本步是否终结这一生
       const willPause = eventType !== 'calm' && state.autoPauseOnEvent && state.speedId > 0;
+      // 弹出但不暂停（取消勾选「遇市场异动/疾病暂停」）：异动照常弹出并定格 4 秒，然后按原速继续
+      const fxDwell = eventType !== 'calm' && !state.autoPauseOnEvent && state.speedId > 0;
       const endsRun = !pa.alive || state.month >= TOTAL_MONTHS;
-      if (eventType !== 'calm' && (visualFeedback || willPause)) {
+      if (eventType !== 'calm' && (visualFeedback || willPause || fxDwell)) {
         spawnFlyBy(eventType);
         spawnBurst(eventType);
         triggerFlash(eventType);
@@ -1573,10 +1622,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
           const big = eventType === 'meltup' || eventType === 'meltdown' || eventType === 'fatal' || eventType === 'refuse' || eventType === 'retire';
           cosmos.pulse = { rgb: fxPal.rgb, t: 0, dur: big ? 950 : 760 };
           cosmos.surge = big ? 0.95 : 0.55;
-          const showDom = state.speedId <= 1 || willPause;
-          // 停在事件上（自动暂停或单步）时：撞击效果 + 徽记定格保留到用户继续；
-          // 结算（绝症/放弃治疗/自然离世）让动画自动淡出；高速且关闭自动暂停时只留 canvas 环
-          const hold = !endsRun && (willPause || state.speedId === 0);
+          const showDom = state.speedId <= 1 || willPause || fxDwell;
+          // 停在事件上（自动暂停 / 弹出不暂停的 4 秒定格 / 单步）时：撞击效果 + 徽记定格保留；
+          // 结算（绝症/放弃治疗/自然离世）让动画自动淡出
+          const hold = !endsRun && (willPause || state.speedId === 0 || fxDwell);
           if (showDom) {
             playMainFx(eventType, {
               before: capBefore,
@@ -1589,6 +1638,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
               cause: evCause,
               pension: evPension,
               hold,
+              dwell: fxDwell && !endsRun ? FX_DWELL_MS : 0,
             });
           }
         }
@@ -1603,6 +1653,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       if (eventType !== 'calm' && state.autoPauseOnEvent && state.speedId > 0) {
         setSpeed(0);
         return false; // signal batch loop to stop immediately
+      }
+      if (fxDwell) {
+        stopTimer();                    // 定格 4 秒：期间不推进，但保留当前档位（不显示成已暂停）
+        startFxDwell(state.speedId);    // 到点收起定格动效并按原速继续
+        return false;                   // 让本批 tick 立即停下，不再推进后面的月份
       }
       return true;
     }
@@ -1624,6 +1679,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         clearInterval(playTimer);
         playTimer = null;
       }
+      cancelFxDwell(); // 停表时一并取消「弹出不暂停」的 4 秒定格计时（由继续/暂停/调速等主动操作触发）
     }
 
     function setSpeed(speedId) {
@@ -2873,7 +2929,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
             <div class="flex items-center gap-1 flex-wrap">${speedBtns}</div>
 
-            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none" title="勾选：遇异动/疾病时停下等你继续；取消：仍会弹出徽记并定格 4 秒，再按原速自动继续">
               <input type="checkbox" ${state.autoPauseOnEvent ? 'checked' : ''} onchange="GameUI.toggleAutoPause()" class="accent-sky-400" />
               遇市场异动/疾病暂停
             </label>
