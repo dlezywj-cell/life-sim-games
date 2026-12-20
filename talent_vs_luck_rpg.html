@@ -2230,7 +2230,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 class="px-8 py-3 rounded-full bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 font-semibold text-sm hover:brightness-110 transition cursor-pointer shadow-lg shadow-sky-500/30">
                 进入宇宙，从 24 岁启程 →
               </button>
-              <div class="text-[11px] text-slate-500 text-center">快捷键：空格 暂停 / 单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · Esc 收起计分牌</div>
+              <div class="text-[11px] text-slate-500 text-center">快捷键：空格 暂停 / 单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · 点屏幕 暂停/继续 · Esc 收起计分牌</div>
             </div>
           </div>
         `;
@@ -2428,7 +2428,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
               遇绿球/疾病暂停
             </label>
           </div>
-          <div class="text-[11px] text-slate-500 text-center hidden sm:block">空格 暂停/单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · Esc 收起计分牌</div>
+          <div class="text-[11px] text-slate-500 text-center hidden sm:block">空格 暂停/单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · 点屏幕 暂停/继续 · Esc 收起计分牌</div>
         </div>
       `;
     }
@@ -2515,6 +2515,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
         e.preventDefault();
         setSpeed(Number(e.key));
       }
+    });
+
+    // 点击屏幕（空白处，非按钮/输入控件/面板）：暂停 ↔ 继续（再点一次按上次档位继续）
+    const TAP_UI_SEL = 'button, a, input, label, select, textarea, [role="button"], [onclick], #scoreboard-drawer, #market-drawer';
+    let tapDown = null;
+    window.addEventListener('pointerdown', (e) => {
+      const t = e.target;
+      tapDown = (t && t.closest && t.closest(TAP_UI_SEL)) ? null : { x: e.clientX, y: e.clientY };
+    }, true);
+    window.addEventListener('click', (e) => {
+      const d = tapDown; tapDown = null;
+      if (!d) return;
+      if (Math.abs(e.clientX - d.x) > 12 || Math.abs(e.clientY - d.y) > 12) return; // 拖动不算点击
+      if (state.screen !== 'playing') return;
+      const t = e.target;
+      if (t && t.closest && t.closest(TAP_UI_SEL)) return;
+      if (state.speedId > 0) setSpeed(0);            // 运行中：点屏幕暂停
+      else setSpeed(state.lastSpeedId || 1);         // 已暂停：再点屏幕按上次档位继续
     });
 
     window.addEventListener('resize', () => {
