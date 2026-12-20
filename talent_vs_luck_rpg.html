@@ -236,7 +236,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
   <div class="relative z-20 min-h-screen flex flex-col justify-between p-3 sm:p-5">
 
     <!-- Top Floating Bar -->
-    <div id="top-bar" class="flex flex-wrap items-center justify-between gap-2.5"></div>
+    <div id="top-bar" class="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5"></div>
 
     <!-- Main Center / Bottom Stage -->
     <div id="stage-root" class="flex-1 flex flex-col justify-center items-center py-3"></div>
@@ -473,10 +473,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
       return START_AGE + month / 12;
     }
 
+    // 60 岁退休线：第 432 个月（60 岁 00 月）起进入退休，背景转灰、绿球（翻倍机会）不再出现
+    const RETIRE_MONTH = (RETIRE_AGE - START_AGE) * 12;
+    function isRetired() {
+      return state.screen !== 'setup' && state.month >= RETIRE_MONTH;
+    }
+
     function stageInfo(month) {
       const y = ageYears(month);
       if (y < RETIRE_AGE) return { label: '职场奋斗期', color: 'text-sky-300' };
-      return { label: '退休养老期 · 无绿球', color: 'text-amber-300' };
+      return { label: '退休养老期 · 无绿球', color: 'text-slate-300' };
     }
 
     // ---- 疾病（红球）事件抽样 ----
@@ -595,6 +601,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       bursts: [],     // 事件冲击环 / 粒子
       pulse: null,    // 中心准星脉冲（事件发生后短暂染色放大）
       surge: 0,       // 事件瞬间的星流加速
+      retireMix: 0,   // 0 彩色星海 → 1 退休后的灰调背景
       lastT: 0,       // 上一帧时间戳（ms）
       speed: 1.0,
       targetSpeed: 1.0,
@@ -619,7 +626,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         y: (Math.random() - 0.5) * 2.5,
         z: Math.max(0.02, z),
         pz: Math.max(0.02, z),
-        tint: Math.random() < 0.16 ? '#93c5fd' : (Math.random() < 0.10 ? '#fde68a' : '#e2e8f0'),
+        tint: isRetired() ? '#94a3b8' : (Math.random() < 0.16 ? '#93c5fd' : (Math.random() < 0.10 ? '#fde68a' : '#e2e8f0')),
       };
     }
 
@@ -629,7 +636,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         x: (Math.random() - 0.5) * 1.9,
         y: (Math.random() - 0.5) * 1.5,
         z: Math.max(0.06, z),
-        type: r < 0.42 ? 'lucky' : (r < 0.84 ? 'unlucky' : 'peer'),
+        type: isRetired() ? 'peer' : (r < 0.42 ? 'lucky' : (r < 0.84 ? 'unlucky' : 'peer')),
       };
     }
 
@@ -651,6 +658,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       unlucky:    { rgb: '248,113,113', ink: '254,226,226', word: '红球 · 疾病' },
       fatal:      { rgb: '239,68,68',   ink: '254,202,202', word: '绝症' },
       natural:    { rgb: '226,232,240', ink: '248,250,252', word: '寿数已尽' },
+      retire:     { rgb: '203,213,225', ink: '248,250,252', word: '荣休 · 绿球止步' },
     };
     let fxSeq = 0;
     let capRollRaf = null;
@@ -659,10 +667,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
     function spawnBurst(type) {
       const fx = FX_PALETTE[type];
       if (!fx) return;
-      const big = type === 'lucky_hit' || type === 'fatal';
+      const big = type === 'lucky_hit' || type === 'fatal' || type === 'retire';
       cosmos.bursts.push({ ring: true, rgb: fx.rgb, t: 0, dur: big ? 920 : 780, r0: 0.05, r1: big ? 0.52 : 0.38, lw: big ? 3 : 2 });
       if (big) cosmos.bursts.push({ ring: true, rgb: fx.rgb, t: -120, dur: 760, r0: 0.04, r1: 0.32, lw: 1.5 });
-      const count = type === 'lucky_hit' ? 30 : (type === 'fatal' ? 26 : (type === 'unlucky' ? 20 : (type === 'natural' ? 14 : 12)));
+      const count = type === 'lucky_hit' ? 30 : (type === 'fatal' ? 26 : (type === 'unlucky' ? 20 : (type === 'natural' ? 14 : (type === 'retire' ? 22 : 12))));
       const up = (type === 'lucky_hit' || type === 'natural') ? 80 : 0;
       const g = type === 'lucky_hit' ? 210 : ((type === 'unlucky' || type === 'fatal') ? 380 : 110);
       for (let k = 0; k < count; k++) {
@@ -707,6 +715,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       } else if (type === 'natural') {
         delta = `${meta.age || ''} 岁`;
         toast = `「${meta.cause || '寿数已尽'}」· 遗产 ${fmtCap(meta.after)}`;
+      } else if (type === 'retire') {
+        delta = '60 岁';
+        toast = `正式退休 · 养老金 ${fmtCap(meta.pension || 0)}/月 · 绿球已停`;
       }
       layer.innerHTML = `
         <div class="fx-ring" style="--fx-rgb:${fx.rgb}"></div>
@@ -751,6 +762,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
         cosmos.shake = 18;
       } else if (type === 'natural') {
         el.style.background = 'radial-gradient(circle at center, rgba(226,232,240,0.10) 0%, rgba(148,163,184,0.10) 55%, rgba(226,232,240,0.26) 100%)';
+      } else if (type === 'retire') {
+        el.style.background = 'radial-gradient(circle at center, rgba(226,232,240,0.18) 0%, rgba(148,163,184,0.10) 55%, rgba(100,116,139,0.36) 100%)';
+        cosmos.shake = 6;
       } else if (type === 'unlucky') {
         el.style.background = 'radial-gradient(circle at center, rgba(239,68,68,0.16) 0%, rgba(185,28,28,0.08) 55%, rgba(239,68,68,0.40) 100%)';
         cosmos.shake = 10;
@@ -772,6 +786,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
       cosmos.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
+    // 退休前后配色插值：0 = 彩色星海，1 = 灰调暮年（绿球机会已经没有了）
+    function mixRgb(a, b, t) {
+      return [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t));
+    }
+    function cosmosPalette(t) {
+      return {
+        bg: [
+          mixRgb([12, 22, 48], [26, 28, 34], t),
+          mixRgb([5, 10, 24], [12, 13, 17], t),
+          mixRgb([2, 4, 10], [4, 5, 7], t),
+        ],
+        n1: mixRgb([37, 99, 235], [148, 163, 184], t),
+        n2: mixRgb([139, 92, 246], [120, 130, 144], t),
+        a1: 0.14 - 0.06 * t,
+        a2: 0.10 - 0.04 * t,
+      };
+    }
+
     function drawCosmos() {
       const ctx = cosmos.ctx, w = cosmos.w, h = cosmos.h;
       const cx = w * 0.5, cy = h * 0.5;
@@ -786,21 +818,29 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const sx = (Math.random() - 0.5) * cosmos.shake;
       const sy = (Math.random() - 0.5) * cosmos.shake;
 
+      // 60 岁后背景平滑转灰（约 0.3 秒过渡），提示绿球机会已经结束
+      const retTarget = isRetired() ? 1 : 0;
+      cosmos.retireMix += (retTarget - cosmos.retireMix) * Math.min(1, dtMs / 320);
+      if (Math.abs(retTarget - cosmos.retireMix) < 0.003) cosmos.retireMix = retTarget;
+      const pal = cosmosPalette(cosmos.retireMix);
+      const rgbaOf = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+      const rgbOf = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
       const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(w, h) * 0.78);
-      bg.addColorStop(0, '#0c1630');
-      bg.addColorStop(0.5, '#050a18');
-      bg.addColorStop(1, '#02040a');
+      bg.addColorStop(0, rgbOf(pal.bg[0]));
+      bg.addColorStop(0.5, rgbOf(pal.bg[1]));
+      bg.addColorStop(1, rgbOf(pal.bg[2]));
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
       const n1 = ctx.createRadialGradient(w * 0.22, h * 0.25, 10, w * 0.22, h * 0.25, Math.max(w, h) * 0.36);
-      n1.addColorStop(0, 'rgba(37,99,235,0.14)');
-      n1.addColorStop(1, 'rgba(37,99,235,0)');
+      n1.addColorStop(0, rgbaOf(pal.n1, pal.a1));
+      n1.addColorStop(1, rgbaOf(pal.n1, 0));
       ctx.fillStyle = n1; ctx.fillRect(0, 0, w, h);
 
       const n2 = ctx.createRadialGradient(w * 0.80, h * 0.72, 10, w * 0.80, h * 0.72, Math.max(w, h) * 0.34);
-      n2.addColorStop(0, 'rgba(139,92,246,0.10)');
-      n2.addColorStop(1, 'rgba(139,92,246,0)');
+      n2.addColorStop(0, rgbaOf(pal.n2, pal.a2));
+      n2.addColorStop(1, rgbaOf(pal.n2, 0));
       ctx.fillStyle = n2; ctx.fillRect(0, 0, w, h);
 
       ctx.save();
@@ -819,7 +859,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         if (x1 < -40 || x1 > w + 40 || y1 < -40 || y1 > h + 40) {
           cosmos.stars[i] = makeStar(1.0); continue;
         }
-        ctx.strokeStyle = s.tint;
+        ctx.strokeStyle = cosmos.retireMix > 0.45 ? '#94a3b8' : s.tint;
         ctx.globalAlpha = Math.min(1, (1 - s.z) * 1.15) * (cosmos.speed > 5 ? 0.94 : 0.75);
         ctx.lineWidth = Math.max(0.7, (1 - s.z) * 2.5);
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
@@ -836,8 +876,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
           cosmos.orbs[i] = makeAmbientOrb(1.0); continue;
         }
         const r = Math.max(1.6, (1 - o.z) * 11);
-        const alpha = Math.min(0.68, (1 - o.z) * 0.85);
-        const rgb = o.type === 'lucky' ? '34,197,94' : (o.type === 'unlucky' ? '239,68,68' : '148,163,184');
+        const orbGone = cosmos.retireMix > 0.45;
+        const alpha = Math.min(0.68, (1 - o.z) * 0.85) * (orbGone ? 0.6 : 1);
+        const rgb = (orbGone || o.type === 'peer') ? '148,163,184' : (o.type === 'lucky' ? '34,197,94' : '239,68,68');
         const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, r * 2.4);
         g.addColorStop(0, `rgba(${rgb},${alpha})`);
         g.addColorStop(1, `rgba(${rgb},0)`);
@@ -853,7 +894,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const fy = cy + (f.y / f.z) * fov;
         const r = Math.max(6, (1 - f.z) * 105);
         const a = Math.min(0.95, Math.sin((1 - f.z) * Math.PI) * 1.1);
-        const rgb = f.type === 'lucky_hit' ? '34,197,94' : ((f.type === 'unlucky' || f.type === 'fatal') ? '239,68,68' : (f.type === 'natural' ? '226,232,240' : '245,158,11'));
+        const rgb = f.type === 'lucky_hit' ? '34,197,94' : ((f.type === 'unlucky' || f.type === 'fatal') ? '239,68,68' : (f.type === 'natural' ? '226,232,240' : (f.type === 'retire' ? '203,213,225' : '245,158,11')));
         const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, r * 1.5);
         g.addColorStop(0, `rgba(255,255,255,${a * 0.9})`);
         g.addColorStop(0.28, `rgba(${rgb},${a * 0.85})`);
@@ -1130,6 +1171,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
         }
       }
 
+      // 60 岁退休（跨入 60 岁的那个月）：背景转灰，绿球机遇从此结束
+      let evPension = 0;
+      if (pa.alive && (state.month + 1) === RETIRE_MONTH) {
+        evPension = calcMonthlyIncome(RETIRE_MONTH, pa.talent);
+        const retireLine = `60 岁退休：下月起改领养老金 ${fmtCap(evPension)}/月，绿球机遇从此不再出现（累计抓住 ${pa.luckySeized} 次、错过 ${pa.luckyMissed} 次）。`;
+        if (eventType === 'calm') {
+          eventType = 'retire';
+          eventTitle = '60 岁 · 正式退休';
+        } else {
+          eventTitle = `${stripBang(eventTitle)}，同月 60 岁退休`;
+        }
+        eventDetailParts.push(retireLine);
+        hitImportant = true;
+      }
+
       eventDetail = eventDetailParts.join(' ');
 
       state.month += 1;
@@ -1195,6 +1251,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
               amount: evAmount,
               age: evAge,
               cause: evCause,
+              pension: evPension,
             });
           }
         }
@@ -1376,7 +1433,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const canvas = document.getElementById(canvasId);
       if (!canvas || state.history.length === 0) return;
       const { ctx, w } = sizeChart(canvas, h);
-      const padL = 56, padR = 8, padT = 10, padB = 18;
+      const padL = 56, padR = 12, padT = 10, padB = 28;
       const pw = w - padL - padR, ph = h - padT - padB;
       ctx.clearRect(0, 0, w, h);
 
@@ -1398,6 +1455,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
         ctx.fillText(fmtCap(Math.pow(10, t)), 2, y + 4);
       }
+
+      // 横轴：年龄刻度（24 岁起点 → 100 岁上限；60 岁退休标琥珀色）
+      ctx.font = '10px sans-serif';
+      ctx.strokeStyle = 'rgba(148,163,184,0.30)';
+      ctx.beginPath(); ctx.moveTo(padL, padT + ph + 0.5); ctx.lineTo(w - padR, padT + ph + 0.5); ctx.stroke();
+      for (const age of [24, 40, 60, 80, 100]) {
+        const x = xAt((age - START_AGE) * 12);
+        ctx.strokeStyle = 'rgba(148,163,184,0.13)';
+        ctx.beginPath(); ctx.moveTo(x + 0.5, padT); ctx.lineTo(x + 0.5, padT + ph); ctx.stroke();
+        ctx.strokeStyle = 'rgba(148,163,184,0.55)';
+        ctx.beginPath(); ctx.moveTo(x + 0.5, padT + ph); ctx.lineTo(x + 0.5, padT + ph + 4); ctx.stroke();
+        ctx.fillStyle = age === 60 ? '#fbbf24' : '#94a3b8';
+        ctx.textAlign = age === 24 ? 'left' : (age === 100 ? 'right' : 'center');
+        ctx.fillText(`${age}岁`, x, h - 7);
+      }
+      ctx.textAlign = 'left';
+      ctx.font = '11px sans-serif';
 
       const drawLine = (key, color, width, dash = []) => {
         ctx.save();
@@ -1532,6 +1606,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
     function renderTopBar() {
       const bar = document.getElementById('top-bar');
       if (state.screen === 'setup') {
+        bar.classList.remove('flex-nowrap');
+        bar.classList.add('flex-wrap');
         bar.innerHTML = `
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
@@ -1546,28 +1622,32 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const stats = getWorldStats();
       const stage = stageInfo(state.month);
       const pct = (state.month / TOTAL_MONTHS) * 100;
+      const retired = isRetired();
 
+      // 顶栏固定单行：左侧进度胶囊可压缩（进度条 flex-1），右侧计分牌按钮 shrink-0 永不换行
+      bar.classList.remove('flex-wrap');
+      bar.classList.add('flex-nowrap');
       bar.innerHTML = `
-        <div class="space-glass rounded-full px-3.5 py-1.5 flex items-center gap-3">
-          <div class="text-xs font-semibold tabular-nums text-white">${fmtAge(state.month)}</div>
-          <div class="hidden sm:block text-xs ${stage.color}">${stage.label}</div>
-          <div class="w-20 sm:w-28 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-            <div class="h-full bg-gradient-to-r from-sky-400 to-amber-300 transition-all duration-150" style="width:${pct}%"></div>
+        <div class="space-glass rounded-full pl-2.5 pr-2 sm:px-3.5 py-1.5 flex items-center gap-2 sm:gap-3 flex-1 min-w-0 sm:flex-none">
+          <div class="text-xs font-semibold tabular-nums text-white shrink-0">${fmtAge(state.month)}</div>
+          <div class="hidden sm:block text-xs shrink-0 ${stage.color}">${stage.label}</div>
+          <div class="flex-1 min-w-0 sm:flex-none sm:w-28 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full ${retired ? 'bg-slate-400' : 'bg-gradient-to-r from-sky-400 to-amber-300'} transition-all duration-150" style="width:${pct}%"></div>
           </div>
-          <div class="text-xs text-slate-400 tabular-nums">${state.month}/${TOTAL_MONTHS}</div>
+          <div class="hidden sm:block text-xs text-slate-400 tabular-nums shrink-0">${state.month}/${TOTAL_MONTHS}</div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           ${state.screen === 'debrief' ? `
-            <button onclick="GameUI.rerun()" class="space-glass rounded-full px-3 py-1.5 text-xs text-sky-300 hover:border-sky-400 cursor-pointer">
+            <button onclick="GameUI.rerun()" class="space-glass rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs text-sky-300 hover:border-sky-400 cursor-pointer whitespace-nowrap">
               同天赋重活百年
             </button>
-            <button onclick="GameUI.toSetup()" class="rounded-full px-3 py-1.5 text-xs font-medium bg-sky-500 text-slate-950 hover:bg-sky-400 cursor-pointer">
+            <button onclick="GameUI.toSetup()" class="rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium bg-sky-500 text-slate-950 hover:bg-sky-400 cursor-pointer whitespace-nowrap">
               重新设定
             </button>
           ` : `
             <button onclick="GameUI.toggleScoreboard()"
-              class="space-glass rounded-full px-3.5 py-1.5 flex items-center gap-2 text-xs hover:border-amber-400/70 cursor-pointer">
+              class="space-glass rounded-full px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 sm:gap-2 text-xs hover:border-amber-400/70 cursor-pointer shrink-0 whitespace-nowrap">
               <span class="text-amber-300 font-semibold tabular-nums">${fmtCap(pa.capital)}</span>
               <span class="text-slate-400 tabular-nums">#${stats.rank}</span>
               <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">${state.scoreboardOpen ? '收起' : '计分牌'}</span>
@@ -1593,7 +1673,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const curExpStage = getExpenseStage(ageYears(state.month));
 
       const evRows = state.eventsLog.slice(0, 12).map(ev => {
-        const dot = ev.type === 'lucky_hit' ? 'bg-emerald-400' : (ev.type === 'fatal' ? 'bg-rose-600' : (ev.type === 'natural' ? 'bg-slate-200' : (ev.type === 'unlucky' ? 'bg-rose-400' : 'bg-amber-400')));
+        const dot = ev.type === 'lucky_hit' ? 'bg-emerald-400' : (ev.type === 'fatal' ? 'bg-rose-600' : (ev.type === 'retire' ? 'bg-slate-300' : (ev.type === 'natural' ? 'bg-slate-200' : (ev.type === 'unlucky' ? 'bg-rose-400' : 'bg-amber-400'))));
         return `
           <div class="py-1.5 border-t border-slate-700/50 text-xs flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
@@ -1656,7 +1736,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
           <div class="space-y-1">
             <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>净值航迹 · 24→100 岁（对数）</span>
+              <span>净值航迹 · 年龄 24→100 岁（对数）</span>
               <span><span class="text-amber-300">■ 你</span> · <span class="text-emerald-400">╌ 前5%</span></span>
             </div>
             <canvas id="scoreboard-chart" class="w-full block"></canvas>
@@ -1872,12 +1952,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
           : (ev.type === 'fatal' ? 'border-rose-500/90 shadow-rose-500/30'
           : (ev.type === 'unlucky' ? 'border-rose-400/60 shadow-rose-500/20'
           : (ev.type === 'natural' ? 'border-slate-300/70 shadow-slate-400/20'
-          : (ev.type === 'lucky_miss' ? 'border-amber-400/60 shadow-amber-500/20' : 'border-slate-700/60'))));
+          : (ev.type === 'retire' ? 'border-slate-200/80 shadow-slate-300/25'
+          : (ev.type === 'lucky_miss' ? 'border-amber-400/60 shadow-amber-500/20' : 'border-slate-700/60')))));
         const badgeCls = ev.type === 'lucky_hit' ? 'bg-emerald-500/20 text-emerald-300'
           : (ev.type === 'fatal' ? 'bg-rose-500/30 text-rose-100'
           : (ev.type === 'unlucky' ? 'bg-rose-500/20 text-rose-300'
           : (ev.type === 'natural' ? 'bg-slate-300/25 text-slate-100'
-          : (ev.type === 'lucky_miss' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300'))));
+          : (ev.type === 'retire' ? 'bg-slate-200/25 text-white'
+          : (ev.type === 'lucky_miss' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300')))));
         const rankTxt = ev.rankDelta > 0 ? `▲${ev.rankDelta}` : (ev.rankDelta < 0 ? `▼${Math.abs(ev.rankDelta)}` : '—');
         const rankCls = ev.rankDelta > 0 ? 'text-emerald-400' : (ev.rankDelta < 0 ? 'text-rose-400' : 'text-slate-400');
 
@@ -1885,8 +1967,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const fxPal = ev.type !== 'calm' ? FX_PALETTE[ev.type] : null;
         const fxStyle = fxPal ? `style="--fx-rgb:${fxPal.rgb}"` : '';
         const willRoll = !!fxPal && ev.capBefore !== ev.capAfter;
+        const retired = isRetired();
+        const retiredTag = retired
+          ? `<div class="mt-auto mb-2 px-3 py-1 rounded-full text-[11px] font-medium bg-slate-800/85 text-slate-300 border border-slate-500/50 text-center">60 岁退休 · 绿球已消失，往后再无翻倍机会</div>`
+          : '';
         root.innerHTML = `
-          <div class="w-full max-w-xl mt-auto pb-2 ${fxPal ? 'anim-event-card' : 'anim-fade-up'}">
+          ${retiredTag}
+          <div class="w-full max-w-xl ${retired ? '' : 'mt-auto'} pb-2 ${fxPal ? 'anim-event-card' : 'anim-fade-up'}">
             <div class="space-glass rounded-2xl p-4 border ${borderCls} space-y-2 ${fxPal ? 'fx-glow' : ''}" ${fxStyle}>
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -1962,7 +2049,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
             <div class="space-glass-strong rounded-2xl p-4 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-semibold text-white">净值航迹 · 24→100 岁（对数坐标 · 每年 1 个采样点）</span>
+                <span class="font-semibold text-white">净值航迹 · 横轴年龄 24→100 岁（对数坐标 · 每年 1 个采样点）</span>
                 <span class="text-slate-400"><span class="text-amber-300">━ 你</span> · <span class="text-emerald-400">╌ 前5%</span> · <span>╌ 中位数</span></span>
               </div>
               <canvas id="debrief-trajectory" class="w-full block"></canvas>
