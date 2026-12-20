@@ -138,6 +138,87 @@ Check your Browserslist config to be sure that your targets are set up correctly
       opacity: 0;
     }
     .flash-active { animation: vignettePulse 0.9s ease-out forwards; }
+
+    /* ===== 主界面事件动效（绿球 / 红球 / 绝症 / 自然离世） ===== */
+    .fx-layer { position: fixed; inset: 0; z-index: 11; pointer-events: none; overflow: hidden; }
+    @keyframes fxRing {
+      0%   { transform: translate(-50%, -50%) scale(0.18); opacity: 0; }
+      12%  { opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(2.8); opacity: 0; }
+    }
+    @keyframes fxRing2 {
+      0%   { transform: translate(-50%, -50%) scale(0.1); opacity: 0; }
+      18%  { opacity: 0.7; }
+      100% { transform: translate(-50%, -50%) scale(1.9); opacity: 0; }
+    }
+    .fx-ring {
+      position: absolute; left: 50%; top: 41%; width: 150px; height: 150px; border-radius: 50%;
+      border: 2px solid rgba(var(--fx-rgb), 0.95);
+      box-shadow: 0 0 24px rgba(var(--fx-rgb), 0.75), inset 0 0 24px rgba(var(--fx-rgb), 0.35);
+      animation: fxRing 0.95s cubic-bezier(0.16, 0.9, 0.3, 1) forwards;
+    }
+    .fx-ring.fx-ring-2 {
+      width: 110px; height: 110px; border-width: 1px;
+      animation: fxRing2 0.8s 0.1s cubic-bezier(0.16, 0.9, 0.3, 1) both;
+    }
+    @keyframes fxBadgeIn {
+      0%   { transform: translate(-50%, -50%) scale(0.45); opacity: 0; filter: blur(8px); }
+      15%  { transform: translate(-50%, -50%) scale(1.14); opacity: 1; filter: blur(0); }
+      28%  { transform: translate(-50%, -50%) scale(0.97); }
+      40%  { transform: translate(-50%, -50%) scale(1.02); }
+      84%  { transform: translate(-50%, -50%) scale(1.02); opacity: 1; }
+      100% { transform: translate(-50%, -56%) scale(1.1); opacity: 0; filter: blur(2px); }
+    }
+    .fx-badge {
+      position: absolute; left: 50%; top: 41%; width: 158px; height: 158px; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      background: radial-gradient(circle at 50% 38%, rgba(var(--fx-rgb), 0.32) 0%, rgba(var(--fx-rgb), 0.10) 46%, rgba(6, 12, 26, 0.72) 100%);
+      border: 1.5px solid rgba(var(--fx-rgb), 0.8);
+      box-shadow: 0 0 42px rgba(var(--fx-rgb), 0.55), 0 0 0 6px rgba(var(--fx-rgb), 0.08), inset 0 0 30px rgba(var(--fx-rgb), 0.22);
+      animation: fxBadgeIn 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      will-change: transform, opacity;
+    }
+    .fx-badge-delta {
+      font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -0.02em;
+      color: rgb(var(--fx-ink, var(--fx-rgb))); text-shadow: 0 0 18px rgba(var(--fx-rgb), 0.85);
+      font-variant-numeric: tabular-nums; padding: 0 10px; text-align: center;
+    }
+    .fx-badge-word { font-size: 11px; letter-spacing: 0.12em; font-weight: 700; color: rgb(var(--fx-ink, var(--fx-rgb))); opacity: 0.95; text-shadow: 0 0 10px rgba(var(--fx-rgb), 0.7); }
+    @keyframes fxToastIn {
+      0%   { transform: translate(-50%, 12px) scale(0.92); opacity: 0; }
+      16%  { transform: translate(-50%, 0) scale(1.03); opacity: 1; }
+      30%  { transform: translate(-50%, 0) scale(1); }
+      80%  { opacity: 1; }
+      100% { transform: translate(-50%, -14px) scale(1); opacity: 0; }
+    }
+    .fx-toast {
+      position: absolute; left: 50%; top: calc(41% + 112px); transform: translateX(-50%);
+      padding: 5px 14px; border-radius: 999px; white-space: nowrap;
+      font-size: 12px; font-weight: 600; color: #f8fafc; font-variant-numeric: tabular-nums;
+      background: rgba(8, 14, 30, 0.86); border: 1px solid rgba(var(--fx-rgb), 0.55);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 18px rgba(var(--fx-rgb), 0.22);
+      animation: fxToastIn 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fxCardPop {
+      0%   { transform: scale(0.965); opacity: 0.55; }
+      40%  { transform: scale(1.018); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .anim-event-card { animation: fxCardPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes fxCardGlow {
+      0%   { box-shadow: 0 0 0 0 rgba(var(--fx-rgb), 0.60), 0 12px 40px rgba(0, 0, 0, 0.45); }
+      100% { box-shadow: 0 0 38px 0 rgba(var(--fx-rgb), 0), 0 12px 40px rgba(0, 0, 0, 0.45); }
+    }
+    .fx-glow { animation: fxCardGlow 0.95s ease-out both; }
+    @keyframes fxLabelPop {
+      0%   { transform: scale(0.62); opacity: 0; }
+      35%  { transform: scale(1.14); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .anim-cap-pop { display: inline-block; animation: fxLabelPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @media (prefers-reduced-motion: reduce) {
+      .fx-ring, .fx-badge, .fx-toast, .anim-event-card, .fx-glow, .anim-cap-pop { animation-duration: 0.01ms !important; animation-delay: 0s !important; }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-sky-500/30 selection:text-sky-100">
@@ -147,6 +228,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
   <!-- Encounter Impact Flash -->
   <div id="impact-flash" class="flash-overlay"></div>
+
+  <!-- Event FX (main-stage rings / badge / toast) -->
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
 
   <!-- Foreground UI Shell -->
   <div class="relative z-20 min-h-screen flex flex-col justify-between p-3 sm:p-5">
@@ -508,6 +592,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
       stars: [],
       orbs: [],
       flyBy: [],
+      bursts: [],     // 事件冲击环 / 粒子
+      pulse: null,    // 中心准星脉冲（事件发生后短暂染色放大）
+      surge: 0,       // 事件瞬间的星流加速
+      lastT: 0,       // 上一帧时间戳（ms）
       speed: 1.0,
       targetSpeed: 1.0,
       shake: 0,
@@ -556,6 +644,101 @@ Check your Browserslist config to be sure that your targets are set up correctly
       });
     }
 
+    // ===== 主界面事件动效：粒子迸发 + 冲击环（canvas）与居中徽记（DOM） =====
+    const FX_PALETTE = {
+      lucky_hit:  { rgb: '52,211,153',  ink: '209,250,229', word: '绿球 · 抓住机遇' },
+      lucky_miss: { rgb: '245,158,11',  ink: '254,243,199', word: '绿球 · 擦肩而过' },
+      unlucky:    { rgb: '248,113,113', ink: '254,226,226', word: '红球 · 疾病' },
+      fatal:      { rgb: '239,68,68',   ink: '254,202,202', word: '绝症' },
+      natural:    { rgb: '226,232,240', ink: '248,250,252', word: '寿数已尽' },
+    };
+    let fxSeq = 0;
+    let capRollRaf = null;
+
+    // canvas：冲击环 + 粒子
+    function spawnBurst(type) {
+      const fx = FX_PALETTE[type];
+      if (!fx) return;
+      const big = type === 'lucky_hit' || type === 'fatal';
+      cosmos.bursts.push({ ring: true, rgb: fx.rgb, t: 0, dur: big ? 920 : 780, r0: 0.05, r1: big ? 0.52 : 0.38, lw: big ? 3 : 2 });
+      if (big) cosmos.bursts.push({ ring: true, rgb: fx.rgb, t: -120, dur: 760, r0: 0.04, r1: 0.32, lw: 1.5 });
+      const count = type === 'lucky_hit' ? 30 : (type === 'fatal' ? 26 : (type === 'unlucky' ? 20 : (type === 'natural' ? 14 : 12)));
+      const up = (type === 'lucky_hit' || type === 'natural') ? 80 : 0;
+      const g = type === 'lucky_hit' ? 210 : ((type === 'unlucky' || type === 'fatal') ? 380 : 110);
+      for (let k = 0; k < count; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const sp = (big ? 150 : 85) + Math.random() * (big ? 250 : 150);
+        cosmos.bursts.push({
+          ring: false, rgb: fx.rgb, t: 0, dur: 540 + Math.random() * 520,
+          x: 0, y: 0, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - up, g,
+          size: 1.3 + Math.random() * (big ? 2.4 : 1.6),
+        });
+      }
+    }
+
+    function clearMainFx() {
+      const layer = document.getElementById('fx-layer');
+      if (layer) layer.innerHTML = '';
+      cosmos.bursts.length = 0;
+      cosmos.pulse = null;
+      cosmos.surge = 0;
+      if (capRollRaf) { cancelAnimationFrame(capRollRaf); capRollRaf = null; }
+    }
+
+    // DOM：屏幕中央的大徽记 + 下方胶囊提示（仅 暂停/1× 时弹出，高速只保留 canvas 环与闪光）
+    function playMainFx(type, meta = {}) {
+      const layer = document.getElementById('fx-layer');
+      const fx = FX_PALETTE[type];
+      if (!layer || !fx) return;
+      const seq = ++fxSeq;
+      let delta = '', toast = '';
+      if (type === 'lucky_hit') {
+        delta = `×${Number(meta.mult || 2).toFixed(2)}`;
+        toast = `资产 ${fmtCap(meta.before)} → ${fmtCap(meta.after)}`;
+      } else if (type === 'lucky_miss') {
+        delta = '擦肩';
+        toast = `资产停在 ${fmtCap(meta.after)}`;
+      } else if (type === 'unlucky') {
+        delta = `−${fmtCap(meta.amount || 0)}`;
+        toast = `资产 ${fmtCap(meta.before)} → ${fmtCap(meta.after)}`;
+      } else if (type === 'fatal') {
+        delta = '绝症';
+        toast = `医治无效 · 遗产 ${fmtCap(meta.after)}`;
+      } else if (type === 'natural') {
+        delta = `${meta.age || ''} 岁`;
+        toast = `「${meta.cause || '寿数已尽'}」· 遗产 ${fmtCap(meta.after)}`;
+      }
+      layer.innerHTML = `
+        <div class="fx-ring" style="--fx-rgb:${fx.rgb}"></div>
+        <div class="fx-ring fx-ring-2" style="--fx-rgb:${fx.rgb}"></div>
+        <div class="fx-badge" style="--fx-rgb:${fx.rgb};--fx-ink:${fx.ink}">
+          <div class="fx-badge-delta">${delta}</div>
+          <div class="fx-badge-word">${fx.word}</div>
+        </div>
+        <div class="fx-toast" style="--fx-rgb:${fx.rgb}">${toast}</div>
+      `;
+      setTimeout(() => { if (seq === fxSeq) layer.innerHTML = ''; }, 2150);
+    }
+
+    // 事件卡片里的资产数字滚动（capBefore → capAfter）
+    function rollCapNumber(from, to) {
+      if (capRollRaf) cancelAnimationFrame(capRollRaf);
+      const el = document.getElementById('ev-cap-after');
+      if (!el) return;
+      const t0 = performance.now();
+      const dur = 480;
+      const tick = (now) => {
+        const p = Math.min(1, (now - t0) / dur);
+        const e = 1 - Math.pow(1 - p, 3);
+        const node = document.getElementById('ev-cap-after');
+        if (!node) { capRollRaf = null; return; }
+        node.textContent = fmtCap(from + (to - from) * e);
+        if (p < 1) capRollRaf = requestAnimationFrame(tick);
+        else { node.textContent = fmtCap(to); capRollRaf = null; }
+      };
+      capRollRaf = requestAnimationFrame(tick);
+    }
+
     function triggerFlash(type) {
       const el = document.getElementById('impact-flash');
       if (!el) return;
@@ -594,7 +777,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const cx = w * 0.5, cy = h * 0.5;
       const fov = Math.min(w, h) * 0.72;
 
+      const nowMs = performance.now();
+      const dtMs = cosmos.lastT ? Math.min(64, nowMs - cosmos.lastT) : 16;
+      cosmos.lastT = nowMs;
       cosmos.speed += (cosmos.targetSpeed - cosmos.speed) * 0.08;
+      if (cosmos.surge > 0.004) cosmos.surge *= Math.pow(0.90, dtMs / 16); else cosmos.surge = 0;
       cosmos.shake *= 0.87;
       const sx = (Math.random() - 0.5) * cosmos.shake;
       const sy = (Math.random() - 0.5) * cosmos.shake;
@@ -619,7 +806,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ctx.save();
       ctx.translate(sx, sy);
 
-      const dz = 0.0022 * cosmos.speed;
+      const dz = 0.0022 * (cosmos.speed + cosmos.surge * 32);
       for (let i = 0; i < cosmos.stars.length; i++) {
         const s = cosmos.stars[i];
         s.pz = s.z;
@@ -684,6 +871,59 @@ Check your Browserslist config to be sure that your targets are set up correctly
         ctx.moveTo(cx - 32, cy); ctx.lineTo(cx - 17, cy);
         ctx.moveTo(cx + 17, cy); ctx.lineTo(cx + 32, cy);
         ctx.stroke();
+      }
+
+      // 事件冲击环与粒子（与 DOM 徽记同中心：屏幕水平居中、纵向 41%）
+      const fxCx = w * 0.5, fxCy = h * 0.41;
+      for (let i = cosmos.bursts.length - 1; i >= 0; i--) {
+        const b = cosmos.bursts[i];
+        b.t += dtMs;
+        if (b.t < 0) continue;
+        const p = b.t / b.dur;
+        if (p >= 1) { cosmos.bursts.splice(i, 1); continue; }
+        if (b.ring) {
+          const R = Math.min(w, h) * (b.r0 + b.r1 * (1 - Math.pow(1 - p, 2)));
+          const alpha = Math.pow(1 - p, 1.7);
+          ctx.strokeStyle = `rgba(${b.rgb},${alpha})`;
+          ctx.lineWidth = Math.max(0.6, b.lw * (1 - p * 0.6));
+          ctx.beginPath(); ctx.arc(fxCx, fxCy, R, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = `rgba(${b.rgb},${alpha * 0.32})`;
+          ctx.lineWidth = Math.max(0.5, b.lw * 3.2 * (1 - p));
+          ctx.beginPath(); ctx.arc(fxCx, fxCy, R * 0.97, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          const dtS = dtMs / 1000;
+          b.vy += b.g * dtS;
+          b.x += b.vx * dtS;
+          b.y += b.vy * dtS;
+          const alpha = Math.pow(1 - p, 1.5);
+          ctx.fillStyle = `rgba(${b.rgb},${alpha})`;
+          ctx.beginPath(); ctx.arc(fxCx + b.x, fxCy + b.y, Math.max(0.6, b.size * (1 - p * 0.7)), 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = `rgba(${b.rgb},${alpha * 0.45})`;
+          ctx.lineWidth = Math.max(0.6, b.size * 0.8);
+          ctx.beginPath(); ctx.moveTo(fxCx + b.x, fxCy + b.y); ctx.lineTo(fxCx + b.x - b.vx * 0.035, fxCy + b.y - b.vy * 0.035); ctx.stroke();
+        }
+      }
+
+      // 事件后的中心准星脉冲
+      if (cosmos.pulse) {
+        cosmos.pulse.t += dtMs;
+        const pp = cosmos.pulse.t / cosmos.pulse.dur;
+        if (pp >= 1) { cosmos.pulse = null; }
+        else {
+          const pa = Math.pow(1 - pp, 1.4);
+          const pr = 22 + pp * 74;
+          ctx.strokeStyle = `rgba(${cosmos.pulse.rgb},${pa * 0.9})`;
+          ctx.lineWidth = 2.2 * (1 - pp * 0.5);
+          ctx.beginPath(); ctx.arc(fxCx, fxCy, pr, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = `rgba(${cosmos.pulse.rgb},${pa * 0.5})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(fxCx - pr - 10, fxCy); ctx.lineTo(fxCx - pr - 3, fxCy);
+          ctx.moveTo(fxCx + pr + 3, fxCy); ctx.lineTo(fxCx + pr + 10, fxCy);
+          ctx.moveTo(fxCx, fxCy - pr - 10); ctx.lineTo(fxCx, fxCy - pr - 3);
+          ctx.moveTo(fxCx, fxCy + pr + 3); ctx.lineTo(fxCx, fxCy + pr + 10);
+          ctx.stroke();
+        }
       }
 
       ctx.restore();
@@ -751,6 +991,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         playerStats: { name: preset.name, totalSalary: 0, totalExpense: 0 },
       };
 
+      clearMainFx();
       cosmos.targetSpeed = 1.0;
       renderAll();
     }
@@ -790,6 +1031,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       let playerSalary = 0;
       let playerExpense = 0;
       let hitImportant = false;
+      let evAmount = 0, evAge = 0, evCause = '';
 
       // Advance all 1,000 agents by 1 month (dead agents are frozen as estate)
       for (let i = 0; i < TOTAL_AGENTS; i++) {
@@ -854,6 +1096,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             a.capital = Math.max(0, prev - paid);
             a.medicalSpent += paid;
             if (i === 0) {
+              evAmount = paid;
               eventType = 'unlucky';
               eventTitle = hitImportant
                 ? `${stripBang(eventTitle)}，同月又查出${rule.name}`
@@ -876,6 +1119,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           a.deathCause = cause;
           a.deathMonth = state.month + 1;
           if (i === 0) {
+            evAge = natAge; evCause = cause;
             eventType = 'natural';
             eventTitle = hitImportant
               ? `${stripBang(eventTitle)}，同月离世`
@@ -936,7 +1180,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       if (visualFeedback && eventType !== 'calm') {
         spawnFlyBy(eventType);
+        spawnBurst(eventType);
         triggerFlash(eventType);
+        const fxPal = FX_PALETTE[eventType];
+        if (fxPal) {
+          const big = eventType === 'lucky_hit' || eventType === 'fatal';
+          cosmos.pulse = { rgb: fxPal.rgb, t: 0, dur: big ? 950 : 760 };
+          cosmos.surge = big ? 0.95 : 0.55;
+          if (state.speedId <= 1) {
+            playMainFx(eventType, {
+              before: capBefore,
+              after: pa.capital,
+              mult: cfg.luckyMult,
+              amount: evAmount,
+              age: evAge,
+              cause: evCause,
+            });
+          }
+        }
       }
 
       if (!pa.alive || state.month >= TOTAL_MONTHS) {
@@ -1621,9 +1882,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const rankCls = ev.rankDelta > 0 ? 'text-emerald-400' : (ev.rankDelta < 0 ? 'text-rose-400' : 'text-slate-400');
 
         // Keep the center open so you feel flying forward through deep space!
+        const fxPal = ev.type !== 'calm' ? FX_PALETTE[ev.type] : null;
+        const fxStyle = fxPal ? `style="--fx-rgb:${fxPal.rgb}"` : '';
+        const willRoll = !!fxPal && ev.capBefore !== ev.capAfter;
         root.innerHTML = `
-          <div class="w-full max-w-xl mt-auto pb-2 anim-fade-up">
-            <div class="space-glass rounded-2xl p-4 border ${borderCls} space-y-2">
+          <div class="w-full max-w-xl mt-auto pb-2 ${fxPal ? 'anim-event-card' : 'anim-fade-up'}">
+            <div class="space-glass rounded-2xl p-4 border ${borderCls} space-y-2 ${fxPal ? 'fx-glow' : ''}" ${fxStyle}>
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class="text-xs px-2 py-0.5 rounded-full font-medium ${badgeCls}">${ev.ageText}</span>
@@ -1634,11 +1898,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
               <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${ev.detail}</p>
               <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 text-xs border-t border-slate-700/50 text-slate-400 tabular-nums">
                 ${(ev.salary || ev.expense) ? `<span>收入 <span class="text-emerald-300 font-mono">+${fmtCap(ev.salary)}</span> · 开支 <span class="text-rose-300 font-mono">−${fmtCap(ev.expense ?? 0)}</span> · 净存 <span class="font-mono ${(ev.net ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-400'}">${fmtSigned(ev.net ?? 0)}</span></span>` : ''}
-                <span>资产：<span class="font-mono text-slate-200">${fmtCap(ev.capBefore)}</span> → <span class="font-mono text-amber-300 font-semibold">${fmtCap(ev.capAfter)}</span></span>
+                <span>资产：<span class="font-mono text-slate-200">${fmtCap(ev.capBefore)}</span> → <span id="ev-cap-after" class="font-mono text-amber-300 font-semibold${willRoll ? ' anim-cap-pop' : ''}">${fmtCap(ev.capAfter)}</span></span>
               </div>
             </div>
           </div>
         `;
+        if (willRoll && state.speedId <= 1) rollCapNumber(ev.capBefore, ev.capAfter);
         return;
       }
 
@@ -1791,6 +2056,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         stopTimer();
         state.screen = 'setup';
         state.scoreboardOpen = false;
+        clearMainFx();
         cosmos.targetSpeed = 1.0;
         renderAll();
       },
