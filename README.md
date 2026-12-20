@@ -57,4 +57,5 @@
 ## 说明
 
 - 三个游戏均为单文件 HTML，Tailwind 已内联，无任何外部依赖，离线可玩
+- 点击屏幕暂停/继续：触屏用 pointerup / touchend（「手指抬起即切换」，不依赖 click——iOS Safari 点 div/文字常不派发 click）；按钮、速度档、滑块、复选框、面板仍走原生 click；手指移动超 24px 视为滑动不触发
 - 所有记录仅保存在浏览器 localStorage，不上传任何服务器

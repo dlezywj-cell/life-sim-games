@@ -1892,24 +1892,33 @@ Check your Browserslist config to be sure that your targets are set up correctly
     });
 
     // 点击屏幕（空白处，非按钮/输入控件/面板）：暂停 ↔ 继续（再点一次按上次档位继续）
+    // 用 pointerup / touchend 直接判定「抬起即切换」，不依赖 click：
+    // iOS Safari 点非按钮元素（div/文字）常不派发 click，只靠 click 会点屏幕没反应
     const TAP_UI_SEL = 'button, a, input, label, select, textarea, [role="button"], [onclick], #scoreboard-drawer, #market-drawer';
-    let tapDown = null;
-    window.addEventListener('pointerdown', (e) => {
-      const t = e.target;
-      tapDown = (t && t.closest && t.closest(TAP_UI_SEL)) ? null : { x: e.clientX, y: e.clientY };
-    }, true);
-    window.addEventListener('click', (e) => {
-      const d = tapDown; tapDown = null;
-      if (!d) return;
-      if (Math.abs(e.clientX - d.x) > 12 || Math.abs(e.clientY - d.y) > 12) return; // 拖动不算点击
+    let tapStart = null;
+    const tapIsUI = (t) => !!(t && t.closest && t.closest(TAP_UI_SEL));
+    const tapDownAt = (x, y, t) => { tapStart = tapIsUI(t) ? null : { x, y }; };
+    const tapEndAt = (x, y, t) => {
+      const d = tapStart; tapStart = null;
+      if (!d || tapIsUI(t)) return;
+      if (Math.abs(x - d.x) > 24 || Math.abs(y - d.y) > 24) return; // 手指抖动 / 拖动不算点击
       if (state.screen !== 'playing' || state.phase !== 'running') return; // 月初决策卡/结算页不响应
-      const t = e.target;
-      if (t && t.closest && t.closest(TAP_UI_SEL)) return;
       const lyr = document.getElementById('fx-layer');
       if (lyr && lyr.classList.contains('fx-hold')) return; // 异动弹窗定格中交给「确认仓位」/Enter
       if (state.speedId > 0) setSpeed(0);                    // 运行中：点屏幕暂停
       else setSpeed(state.lastSpeedId || 1);                 // 已暂停：再点屏幕按上次档位继续
-    });
+    };
+    if (window.PointerEvent) {
+      window.addEventListener('pointerdown', (e) => { if (e.isPrimary !== false) tapDownAt(e.clientX, e.clientY, e.target); }, true);
+      window.addEventListener('pointerup', (e) => { if (e.isPrimary !== false) tapEndAt(e.clientX, e.clientY, e.target); }, true);
+      window.addEventListener('pointercancel', () => { tapStart = null; }, true);
+    } else {
+      window.addEventListener('touchstart', (e) => { const t = e.changedTouches && e.changedTouches[0]; if (t) tapDownAt(t.clientX, t.clientY, e.target); }, true);
+      window.addEventListener('touchend', (e) => { const t = e.changedTouches && e.changedTouches[0]; if (t) tapEndAt(t.clientX, t.clientY, e.target); }, true);
+      window.addEventListener('touchcancel', () => { tapStart = null; }, true);
+      window.addEventListener('mousedown', (e) => tapDownAt(e.clientX, e.clientY, e.target), true);
+      window.addEventListener('mouseup', (e) => tapEndAt(e.clientX, e.clientY, e.target), true);
+    }
 
     window.addEventListener('resize', () => {
       resizeBg();
