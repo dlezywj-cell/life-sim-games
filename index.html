@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#050816" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<title>双人生模拟 · 百年星海 &amp; 炒股人生</title>
+<title>人生三局 · 百年星海 / 炒股人生 / 投资人生</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -58,6 +58,7 @@
   @media (hover: hover) { .card:hover { border-color: var(--c1); } }
   .card.talent { --c1: #38bdf8; --c2: #fbbf24; }
   .card.stock  { --c1: #f87171; --c2: #34d399; }
+  .card.market { --c1: #fbbf24; --c2: #2dd4bf; }
   .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .card-title { margin: 6px 0 0; font-size: 21px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
   .card-tag {
@@ -84,9 +85,9 @@
 <div class="stars" aria-hidden="true"></div>
 <div class="wrap">
   <header>
-    <p class="kicker">Life Sim · 两个纯概率小游戏</p>
-    <h1>双人生模拟</h1>
-    <p class="sub">全程人民币计价、单文件离线可玩、进度只存在你自己的浏览器里。手机点开就能玩，两个游戏互不影响。</p>
+    <p class="kicker">Life Sim · 三个纯概率小游戏</p>
+    <h1>人生三局</h1>
+    <p class="sub">全程人民币计价、单文件离线可玩、进度只存在你自己的浏览器里。手机点开就能玩，三个游戏互不影响：想体验纯运气、专注炒股，还是把真实投资账户放进一生里，任选一局。</p>
   </header>
 
   <main class="cards">
@@ -124,6 +125,24 @@
         <li><b>复盘对照</b>：与你同现金流的固定 0/25/50/75/100% 仓位对比，200 条平行行情给你看运气区间</li>
       </ul>
       <span class="go">开始炒股 →</span>
+    </a>
+
+    <a class="card market" href="talent_vs_market_rpg.html">
+      <div class="card-top">
+        <div>
+          <h2 class="card-title">才能与运气 · 投资人生</h2>
+        </div>
+        <span class="card-tag">24 → 100 岁 · 月度 · 真实账户</span>
+      </div>
+      <p class="card-desc">把炒股人生融进才能与运气：去掉翻倍绿球，换成一条同批 10 万人共用的真实投资账户。才能 T 只决定工资与养老金，市场涨跌决定账户；每月初设目标仓位（0–100%，5% 一档），股票部分随沪深 300 校准的周度行情同涨同跌，现金不动。</p>
+      <ul class="bullets">
+        <li><b>真实账户</b>：工资/养老金扣掉家庭开支后的净结余每月转入账户；60 岁退休后只领养老金、停止定投，仓位仍可调</li>
+        <li><b>事件动效</b>：账户大涨/大跌（金色/橙色）、市场暴涨/暴跌（橙红）都有冲击环 + 徽记 + 账户前后金额，自动暂停时定格；手机短屏自动缩放并把特效放到事件卡上方</li>
+        <li><b>三档市场</b>：经典均衡 / 长牛风口 / 震荡慢牛，各自独立的长期均值与波动，暴涨暴跌触发线不同</li>
+        <li><b>疾病与负债</b>：红球疾病、生命表、退休前医疗费可致负资产（负债期不加杠杆、净结余优先还债）、退休后重症直接放弃治疗，全部保留</li>
+        <li><b>结算复盘</b>：终盘账本（初始 ¥3 万 + 净结余 + 投资盈亏 − 医疗支出 = 终值）、目标仓位 vs 终盘净值散点、200 个平行宇宙</li>
+      </ul>
+      <span class="go">开始投资 →</span>
     </a>
   </main>
 
