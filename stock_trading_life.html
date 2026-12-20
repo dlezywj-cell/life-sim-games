@@ -269,12 +269,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
     const INDEX_START = 1000;
     const RECORDS_KEY = 'stock_life_records_v1';
 
-    // 市场生成参数：按沪深300 2005–2025 周度特征校准
-    // 长周期复核（50 年路径蒙特卡洛）：周胜率≈52.5%、均涨≈+2.1%、均跌≈−1.96%（赔率≈1.08）、
-    // 周波动≈2.76%（单周年化≈19%）、长期年化波动≈21%（不再用 φ=0.97 的超长趋势放大长期波动）；
-    // 50 年复利中位≈6.9%/年；肥尾 t(5)，周收益一阶自相关≈+0.02。
+    // 市场生成参数：按沪深300 2005–2025 周度特征校准，另加「任意 ≥1 年年化涨幅 ≤ 30%」的指数硬上限
+    // 长周期复核（50 年路径蒙特卡洛 3000 条，含上限）：周胜率≈54.8%、均涨≈+1.90%、均跌≈−1.92%（赔率≈0.99）、
+    // 周波动≈2.6%（单周年化≈14%）、长期年化波动≈14%、周度峰度≈4.3；
+    // 50 年复利中位≈6.9%/年；肥尾 t(5)，周收益一阶自相关≈+0.01。
+    // 上限削掉了右尾，所以 MU 必须上调（0.0014 → 0.0037）：没有上限时同一 MU 的 50 年复利中位会到 ~19%/年，
+    // 被上限压回 6.9%；代价是长期年化波动从 ~21% 压平到 ~14%。
     const MARKET = {
-      MU: 0.0014,                           // 周均对数漂移 ≈ 年化中位 ~6.9%
+      MU: 0.0037,                           // 周均对数漂移（含 30% 上限后 50 年复利中位 ≈ 6.9%）
       SLOW_PHI: 0.90, SLOW_STD: 0.0025,     // 慢趋势（半衰期约 7 周）
       FAST_PHI: 0.82, FAST_STD: 0.0035,     // 快趋势（半衰期约 4 周）
       IDIO_STD: 0.0272,                     // 周度特质冲击
@@ -289,10 +291,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
       { id: 4, label: '极速', ms: 35, weeksPerTick: 12, starSpeed: 16.0 },
     ];
 
-    // 月度异动：单月指数涨跌 z = 月涨跌 ÷ 月波动 sigmaM；|z| ≥ 1.9（约 ±11%）触发「大涨/大跌」弹窗。
-    // SIGMA_M 与第三作均衡市场同一校准（月度波动约 5.72%）。
-    const SIGMA_M = 0.0572;
-    const EVENT_Z = 1.9; // 单月 |z| ≥ 1.9 视为大涨/大跌（约 ±11%）
+    // 月度异动：单月指数涨跌 z = 月涨跌 ÷ 月波动 sigmaM；|z| ≥ 1.9（约 ±10%）触发「大涨/大跌」弹窗。
+    // SIGMA_M 与第三作均衡市场同一实测校准（含 30% 上限后月度波动约 5.22%）。
+    const SIGMA_M = 0.0522;
+    const EVENT_Z = 1.9; // 单月 |z| ≥ 1.9 视为大涨/大跌（约 ±10%）
     const FX_DWELL_MS = 4000; // 「弹出不暂停」：异动弹出后定格读秒 4 秒，再按原速继续
 
     // ---- 随机数与格式化 ----
@@ -337,14 +339,33 @@ Check your Browserslist config to be sure that your targets are set up correctly
     }
 
     // ---- 市场引擎 ----
-    function newMarket() { return { slow: 0, fast: 0, index: INDEX_START }; }
+    // 指数硬上限：任意 ≥1 年（48 周）窗口，年化涨幅不得超过 30%
+    // （任意 t、p ≤ t−48：index[t] ≤ index[p] × 1.30^((t−p)/48)；逐周维护天花板 ceil，
+    //   只削涨幅、不制造下跌；下跌不设限。）
+    const CAP_ANNUAL = 1.30;                      // 年化涨幅上限 30%
+    const CAP_WEEK = Math.pow(CAP_ANNUAL, 1 / 48); // 天花板每周可抬高 1.30^(1/48)
+    const CAP_PRE = 48;                           // 虚拟历史：入场前 48 周按起点平盘计入
+    function newMarket() {
+      // hist 前 48 项是起点的虚拟复制（等价于入场前一年指数横在 1000），让第一年就有 30% 的空间：
+      // 上限从第 1 周就生效，不会出现「满一年那一刻被硬拽下来」的断崖（触顶只削涨幅）。
+      return { slow: 0, fast: 0, index: INDEX_START, hist: new Array(CAP_PRE).fill(INDEX_START), ceil: null };
+    }
     function drawWeek(mkt) {
       const m = MARKET;
       mkt.slow = m.SLOW_PHI * mkt.slow + randn() * m.SLOW_STD * Math.sqrt(1 - m.SLOW_PHI * m.SLOW_PHI);
       mkt.fast = m.FAST_PHI * mkt.fast + randn() * m.FAST_STD * Math.sqrt(1 - m.FAST_PHI * m.FAST_PHI);
       const logR = m.MU + mkt.slow + mkt.fast + m.IDIO_STD * randT(m.T_DF);
-      const r = Math.exp(logR) - 1;
-      mkt.index *= (1 + r);
+      let nxt = mkt.index * Math.exp(logR);
+      const n = mkt.hist.length; // 本次生成的周序号（hist[0] = 起点）
+      if (n >= 48) {
+        let ceil = mkt.hist[n - 48] * CAP_ANNUAL;
+        if (mkt.ceil !== null) { const g = mkt.ceil * CAP_WEEK; if (g < ceil) ceil = g; }
+        mkt.ceil = ceil;
+        if (nxt > ceil) nxt = ceil;
+      }
+      const r = nxt / mkt.index - 1;
+      mkt.index = nxt;
+      mkt.hist.push(nxt);
       return r;
     }
 
@@ -695,7 +716,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const total = state.cash + state.stock;
       const ret = state.monthStartTotal > 0 ? total / state.monthStartTotal - 1 : 0;
       const alloc = state.allocHistory.length ? state.allocHistory[state.allocHistory.length - 1] : 0;
-      // 本月沪深300 涨跌与异动强度 z：单月 |z| ≥ 1.9（约 ±11%）算大涨/大跌
+      // 本月沪深300 涨跌与异动强度 z：单月 |z| ≥ 1.9（约 ±10%）算大涨/大跌
       const idxStart = state.monthStartIndex || INDEX_START;
       const idxRet = idxStart > 0 ? state.market.index / idxStart - 1 : 0;
       const z = idxRet / SIGMA_M;
@@ -1426,7 +1447,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 每个月初由你决定：把现有资产的 <span class="text-rose-300 font-semibold">百分之多少投入股市</span>（0–100%），随后按 <span class="text-sky-300 font-semibold">每周 1 轮</span> 推进当月 4 周，周中不能调仓；60 岁退休时结算。
               </p>
               <p class="text-[11px] sm:text-xs text-slate-400 max-w-2xl mx-auto leading-relaxed">
-                单月沪深300 涨跌超过 <span class="text-slate-200 font-semibold">±1.9 倍月波动（约 ±11%）</span> 时会弹出「大涨 / 大跌」异动：
+                单月沪深300 涨跌超过 <span class="text-slate-200 font-semibold">±1.9 倍月波动（约 ±10%）</span> 时会弹出「大涨 / 大跌」异动：
                 默认停在弹窗等你确认下月仓位继续；在决策卡或驾驶舱取消「遇大涨/大跌暂停」，则异动仍会弹出并<span class="text-slate-200 font-semibold">定格 4 秒</span>，再按原速自动继续。
               </p>
             </div>
@@ -1443,12 +1464,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                       </tr>
                     </thead>
                     <tbody>
-                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">长期年化（价格）</td><td class="py-1">≈ 7%：50 年复利中位 ≈ 6.9%（周均对数漂移 +0.14%）</td></tr>
-                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">年化波动率</td><td class="py-1">≈ 19%（周波动 2.76%）· 长期 ≈ 21%</td></tr>
-                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">周上涨概率</td><td class="py-1">≈ 52.5%（长期约 52%）</td></tr>
-                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">涨跌赔率（均涨 ÷ |均跌|）</td><td class="py-1">≈ 1.08（均涨 +2.11% / 均跌 −1.96%）</td></tr>
-                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">肥尾</td><td class="py-1">t 分布 df=5（周度峰度 ≈ 8）</td></tr>
-                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">动量效应</td><td class="py-1">慢趋势 AR(0.90, σ0.25%) + 快趋势 AR(0.82, σ0.35%) + 冲击 t(5, σ2.72%)；周收益一阶自相关 ≈ +0.02</td></tr>
+                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">长期年化（价格）</td><td class="py-1">≈ 7%：50 年复利中位 ≈ 6.9%（周均对数漂移 +0.37%，已含下面的 30% 上限）</td></tr>
+                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">指数年化上限</td><td class="py-1">任意 ≥1 年（48 周）窗口，年化涨幅 ≤ 30%（逐周维护天花板；触顶只把当周涨幅削到上限，不制造下跌）</td></tr>
+                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">年化波动率</td><td class="py-1">≈ 14%（周波动 2.6%）· 单年 ≈ 14%（上限把极端年份的右尾削平了）</td></tr>
+                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">周上涨概率</td><td class="py-1">≈ 54.8%（长期约 55%）</td></tr>
+                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">涨跌赔率（均涨 ÷ |均跌|）</td><td class="py-1">≈ 0.99（均涨 +1.90% / 均跌 −1.92%）</td></tr>
+                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">肥尾</td><td class="py-1">t 分布 df=5（周度峰度 ≈ 4.3；上限削平了极右尾）</td></tr>
+                      <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">动量效应</td><td class="py-1">慢趋势 AR(0.90, σ0.25%) + 快趋势 AR(0.82, σ0.35%) + 冲击 t(5, σ2.72%)；周收益一阶自相关 ≈ +0.01</td></tr>
                       <tr class="border-t border-slate-700/40"><td class="py-1 pr-3 text-slate-200">交易成本</td><td class="py-1">简化未扣手续费与印花税</td></tr>
                     </tbody>
                   </table>
@@ -1552,7 +1574,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     <input type="checkbox" ${state.autoContinue ? 'checked' : ''} onchange="GameUI.toggleAuto()" class="accent-rose-400" />
                     之后每月自动沿用此仓位（不再逐月确认）
                   </label>
-                  <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none" title="单月沪深300 涨跌超过 ±1.9 倍月波动（约 ±11%）时弹出大涨/大跌：勾选=停下等你继续；取消=弹出定格 4 秒后按原速自动继续">
+                  <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none" title="单月沪深300 涨跌超过 ±1.9 倍月波动（约 ±10%）时弹出大涨/大跌：勾选=停下等你继续；取消=弹出定格 4 秒后按原速自动继续">
                     <input type="checkbox" ${state.autoPauseOnEvent ? 'checked' : ''} onchange="GameUI.toggleAutoPause()" class="accent-rose-400" />
                     遇大涨/大跌暂停（取消则弹出 4 秒后自动继续）
                   </label>
@@ -1772,7 +1794,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
               <input type="checkbox" ${state.autoContinue ? 'checked' : ''} onchange="GameUI.toggleAuto()" class="accent-rose-400" />
               每月自动沿用仓位
             </label>
-            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none" title="单月沪深300 涨跌超过 ±1.9 倍月波动（约 ±11%）时弹出大涨/大跌：勾选=停下等你继续；取消=弹出定格 4 秒后按原速自动继续">
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none" title="单月沪深300 涨跌超过 ±1.9 倍月波动（约 ±10%）时弹出大涨/大跌：勾选=停下等你继续；取消=弹出定格 4 秒后按原速自动继续">
               <input type="checkbox" ${state.autoPauseOnEvent ? 'checked' : ''} onchange="GameUI.toggleAutoPause()" class="accent-rose-400" />
               遇大涨/大跌暂停
             </label>
