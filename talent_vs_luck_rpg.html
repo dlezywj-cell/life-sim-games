@@ -394,7 +394,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
       { below: 999, name: '75–100 岁', pMonth: 0.0220, weights: { mild: 0.42, moderate: 0.32, severe: 0.16, fatal: 0.10 } },
     ];
 
-    // 医疗费按当前人民币购买力计价（固定金额区间，不再按资产比例；积蓄不足则花光积蓄）
+    // 医疗费按当前人民币购买力计价（固定金额区间，不再按资产比例）
+    // 退休前医疗费可致资产为负（负债，之后靠工资还）；退休后重症直接放弃治疗离世，轻/中症只花现有积蓄
     // 绝症（fatal）直接离世、不扣医疗费（遗产留作终盘净值）
     const DISEASE_SEVERITY = {
       mild:     { name: '轻症', costMin: 5000,   costMax: 30000 },
@@ -474,15 +475,25 @@ Check your Browserslist config to be sure that your targets are set up correctly
       return Math.max(0.05, Math.min(0.98, mean + z * std));
     }
 
-    // 人民币金额格式化：¥ / 万 / 亿（去掉多余的尾零）
+    // 人民币金额格式化：¥ / 万 / 亿（去掉多余的尾零）；负资产（负债）前置 − 号，如 −¥107万
     function fmtCap(c) {
-      const v = Number.isFinite(c) ? Math.max(0, c) : 0;
-      if (v >= 1e8) return `¥${+(v / 1e8).toFixed(2)}亿`;
-      if (v >= 1e6) return `¥${Math.round(v / 1e4)}万`;
-      if (v >= 1e4) return `¥${+(v / 1e4).toFixed(1)}万`;
-      if (v >= 1000) return `¥${Math.round(v).toLocaleString('en-US')}`;
-      if (v >= 10) return `¥${v.toFixed(0)}`;
-      return `¥${v.toFixed(2)}`;
+      const raw = Number.isFinite(c) ? c : 0;
+      const v = Math.abs(raw);
+      let out;
+      if (v >= 1e8) out = `¥${+(v / 1e8).toFixed(2)}亿`;
+      else if (v >= 1e6) out = `¥${Math.round(v / 1e4)}万`;
+      else if (v >= 1e4) out = `¥${+(v / 1e4).toFixed(1)}万`;
+      else if (v >= 1000) out = `¥${Math.round(v).toLocaleString('en-US')}`;
+      else if (v >= 10) out = `¥${v.toFixed(0)}`;
+      else out = `¥${v.toFixed(2)}`;
+      return raw < 0 && v > 0 ? `−${out}` : out;
+    }
+
+    // 绿球翻倍：正资产 ×倍率；负资产（负债）按同倍率减债（−¥100万 ×2 → −¥50万）；零资产仍是 0
+    function luckyBoost(cap, mult) {
+      if (cap > 0) return cap * mult;
+      if (cap < 0) return cap / mult;
+      return 0;
     }
 
     // 带正负号的金额（净存取正负，负数用 U+2212 减号）
@@ -690,6 +701,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       lucky_miss: { rgb: '245,158,11',  ink: '254,243,199', word: '绿球 · 擦肩而过' },
       unlucky:    { rgb: '248,113,113', ink: '254,226,226', word: '红球 · 疾病' },
       fatal:      { rgb: '239,68,68',   ink: '254,202,202', word: '绝症' },
+      refuse:     { rgb: '251,113,133', ink: '255,228,230', word: '重症 · 选择不治疗' },
       natural:    { rgb: '226,232,240', ink: '248,250,252', word: '寿数已尽' },
       retire:     { rgb: '203,213,225', ink: '248,250,252', word: '荣休 · 绿球止步' },
     };
@@ -700,12 +712,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
     function spawnBurst(type) {
       const fx = FX_PALETTE[type];
       if (!fx) return;
-      const big = type === 'lucky_hit' || type === 'fatal' || type === 'retire';
+      const big = type === 'lucky_hit' || type === 'fatal' || type === 'refuse' || type === 'retire';
       cosmos.bursts.push({ ring: true, rgb: fx.rgb, t: 0, dur: big ? 920 : 780, r0: 0.05, r1: big ? 0.52 : 0.38, lw: big ? 3 : 2 });
       if (big) cosmos.bursts.push({ ring: true, rgb: fx.rgb, t: -120, dur: 760, r0: 0.04, r1: 0.32, lw: 1.5 });
-      const count = type === 'lucky_hit' ? 30 : (type === 'fatal' ? 26 : (type === 'unlucky' ? 20 : (type === 'natural' ? 14 : (type === 'retire' ? 22 : 12))));
+      const count = type === 'lucky_hit' ? 30 : (type === 'fatal' ? 26 : (type === 'refuse' ? 24 : (type === 'unlucky' ? 20 : (type === 'natural' ? 14 : (type === 'retire' ? 22 : 12)))));
       const up = (type === 'lucky_hit' || type === 'natural') ? 80 : 0;
-      const g = type === 'lucky_hit' ? 210 : ((type === 'unlucky' || type === 'fatal') ? 380 : 110);
+      const g = type === 'lucky_hit' ? 210 : ((type === 'unlucky' || type === 'fatal' || type === 'refuse') ? 380 : 110);
       for (let k = 0; k < count; k++) {
         const ang = Math.random() * Math.PI * 2;
         const sp = (big ? 150 : 85) + Math.random() * (big ? 250 : 150);
@@ -747,10 +759,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
         toast = `资产 ${fmtCap(meta.before)} → ${fmtCap(meta.after)}`;
       } else if (type === 'fatal') {
         delta = '绝症';
-        toast = `医治无效 · 遗产 ${fmtCap(meta.after)}`;
+        toast = `医治无效 · ${(meta.after || 0) < 0 ? '负债' : '遗产'} ${fmtCap(meta.after)}`;
+      } else if (type === 'refuse') {
+        delta = '放弃';
+        toast = `不扣医疗费 · ${(meta.after || 0) < 0 ? '负债' : '遗产'} ${fmtCap(meta.after)}`;
       } else if (type === 'natural') {
         delta = `${meta.age || ''} 岁`;
-        toast = `「${meta.cause || '寿数已尽'}」· 遗产 ${fmtCap(meta.after)}`;
+        toast = `「${meta.cause || '寿数已尽'}」· ${(meta.after || 0) < 0 ? '负债' : '遗产'} ${fmtCap(meta.after)}`;
       } else if (type === 'retire') {
         delta = '60 岁';
         toast = `正式退休 · 养老金 ${fmtCap(meta.pension || 0)}/月 · 绿球已停`;
@@ -794,9 +809,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       void el.offsetWidth;
       if (type === 'lucky_hit') {
         el.style.background = 'radial-gradient(circle at center, rgba(34,197,94,0.16) 0%, rgba(16,185,129,0.06) 55%, rgba(34,197,94,0.34) 100%)';
-      } else if (type === 'fatal') {
+      } else if (type === 'fatal' || type === 'refuse') {
         el.style.background = 'radial-gradient(circle at center, rgba(220,38,38,0.26) 0%, rgba(127,29,29,0.14) 50%, rgba(239,68,68,0.55) 100%)';
-        cosmos.shake = 18;
+        cosmos.shake = type === 'fatal' ? 18 : 12;
       } else if (type === 'natural') {
         el.style.background = 'radial-gradient(circle at center, rgba(226,232,240,0.10) 0%, rgba(148,163,184,0.10) 55%, rgba(226,232,240,0.26) 100%)';
       } else if (type === 'retire') {
@@ -931,7 +946,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const fy = cy + (f.y / f.z) * fov;
         const r = Math.max(6, (1 - f.z) * 105);
         const a = Math.min(0.95, Math.sin((1 - f.z) * Math.PI) * 1.1);
-        const rgb = f.type === 'lucky_hit' ? '34,197,94' : ((f.type === 'unlucky' || f.type === 'fatal') ? '239,68,68' : (f.type === 'natural' ? '226,232,240' : (f.type === 'retire' ? '203,213,225' : '245,158,11')));
+        const rgb = f.type === 'lucky_hit' ? '34,197,94' : ((f.type === 'unlucky' || f.type === 'fatal' || f.type === 'refuse') ? '239,68,68' : (f.type === 'natural' ? '226,232,240' : (f.type === 'retire' ? '203,213,225' : '245,158,11')));
         const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, r * 1.5);
         g.addColorStop(0, `rgba(255,255,255,${a * 0.9})`);
         g.addColorStop(0.28, `rgba(${rgb},${a * 0.85})`);
@@ -1034,7 +1049,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
           // 病名 -> 最近一次发病月份（阑尾炎等一生一次、其余 24 个月冷却）；仅主角需要叙事级病名
           diseaseLog: i === 0 ? {} : null,
           fatalHit: false,  // 是否患绝症（红球绝症）
-          deathKind: null,  // 'disease' 绝症 | 'natural' 寿数到了自然离世 | null 在世
+          refused: false,   // 退休后确诊重症，选择不治疗而离世
+          deathKind: null,  // 'disease' 绝症/退休后重症放弃治疗 | 'natural' 寿数到了自然离世 | null 在世
           alive: true,
           deathCause: null,
           deathMonth: null,
@@ -1081,9 +1097,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
       renderAll();
     }
 
-    // ---- 分位数显示（10 万人中的头部占比：前 50% / 前 0.3% / 前 <0.1%） ----
+    // ---- 分位数显示（10 万人中的头部占比：前 50% / 前 0.3% / 前 <0.1%；垫底 1% 内改说「后 x%」） ----
     function fmtTopPct(p) {
       if (!Number.isFinite(p)) return '—';
+      if (p >= 99) {
+        const b = 100 - p;
+        if (b < 0.1) return '后 <0.1%';
+        return `后 ${b < 10 ? b.toFixed(1) : Math.round(b)}%`;
+      }
       if (p < 0.1) return '前 <0.1%';
       if (p < 10) return `前 ${p.toFixed(1)}%`;
       return `前 ${Math.round(p)}%`;
@@ -1187,7 +1208,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
         if (!a.alive) continue;
 
         const inc = Math.round(incBase * (0.4 + a.talent));
-        a.capital = Math.max(0, a.capital + inc - expMonth); // 先扣家庭开支，剩下的才是净存
+        const netM = inc - expMonth;
+        // 净结余为正时先还债（负资产可回升）；普通生活入不敷出只把积蓄压到 0，不因生活费新增负债
+        if (a.capital >= 0) a.capital = Math.max(0, a.capital + netM);
+        else a.capital += Math.max(0, netM);
         if (i === 0) { playerSalary = inc; playerExpense = expMonth; }
 
         // 绿球机遇：仅在 60 岁前出现（pure probability）
@@ -1196,7 +1220,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           if (Math.random() < a.talent) {
             a.luckySeized++;
             const prev = a.capital;
-            a.capital *= cfg.luckyMult;
+            a.capital = luckyBoost(a.capital, cfg.luckyMult);
             if (i === 0) {
               eventType = 'lucky_hit';
               eventTitle = '撞见绿球 · 成功抓住机遇！';
@@ -1226,25 +1250,41 @@ Check your Browserslist config to be sure that your targets are set up correctly
             if (!a.diseaseLog) a.diseaseLog = {};
             a.diseaseLog[dxName] = monthNow;
           }
-          if (rule.fatal) {
+          const postRetire = monthNow >= RETIRE_MONTH;
+          // 退休后（60 岁起）确诊重症：直接选择不治疗，当月走完人生（不扣医疗费，也不欠债）
+          const refuse = postRetire && sev === 'severe';
+          if (rule.fatal || refuse) {
             a.alive = false;
-            a.fatalHit = true;
+            if (rule.fatal) a.fatalHit = true;
+            if (refuse) a.refused = true;
             a.deathKind = 'disease';
-            a.deathCause = dxName;
+            a.deathCause = dxName || (refuse ? '重症' : null);
             a.deathMonth = state.month + 1;
             if (i === 0) {
-              eventType = 'fatal';
-              eventTitle = hitImportant
-                ? `${stripBang(eventTitle)}，同月又确诊${dxName}`
-                : `确诊绝症 · ${dxName}`;
-              eventDetailParts.push(`确诊${dxName}，医治无效，在 ${fmtAge(state.month + 1)} 离世。`);
+              const dieAge = Math.floor(START_AGE + (state.month + 1) / 12);
+              if (refuse) {
+                evCause = dxName;
+                eventType = 'refuse';
+                eventTitle = hitImportant
+                  ? `${stripBang(eventTitle)}，同月确诊${rule.name}`
+                  : `退休后确诊${rule.name} · 选择不治疗`;
+                eventDetailParts.push(`查出${dxName}（${rule.name}），已经退休，选择不治疗，生命停在 ${fmtAge(state.month + 1)}（享年 ${dieAge} 岁），${a.capital < 0 ? `留下 ${fmtCap(a.capital)} 的负债` : `资产 ${fmtCap(a.capital)} 作为遗产保留`}（不扣医疗费）。`);
+              } else {
+                eventType = 'fatal';
+                eventTitle = hitImportant
+                  ? `${stripBang(eventTitle)}，同月又确诊${dxName}`
+                  : `确诊绝症 · ${dxName}`;
+                eventDetailParts.push(`确诊${dxName}，医治无效，在 ${fmtAge(state.month + 1)} 离世。`);
+              }
               hitImportant = true;
             }
           } else {
             const prev = a.capital;
             const cost = rollMedicalCost(rule);
-            const paid = Math.min(cost, prev); // 积蓄不够就花光当时全部积蓄，不欠债
-            a.capital = Math.max(0, prev - paid);
+            // 退休前：医疗费全额自付，积蓄不够可以变负数（负债），退休后靠工资/养老金慢慢还；
+            // 退休后（60 岁起）：轻/中症只花现有积蓄，不欠债（重症已在上面选择不治疗）
+            const paid = postRetire ? Math.min(cost, Math.max(0, prev)) : cost;
+            a.capital = postRetire ? Math.max(0, prev - paid) : prev - paid;
             a.medicalSpent += paid;
             if (i === 0) {
               evAmount = paid;
@@ -1252,9 +1292,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
               eventTitle = hitImportant
                 ? `${stripBang(eventTitle)}，同月又查出${rule.name}`
                 : `遭遇疾病 · ${rule.name}（${dxName}）`;
-              eventDetailParts.push(paid < cost
-                ? `查出${dxName}（${rule.name}），医疗费需 ${fmtCap(cost)}，积蓄不够只能花光当时全部积蓄 ${fmtCap(paid)}，资产从 ${fmtCap(prev)} 降至 ${fmtCap(a.capital)}。`
-                : `查出${dxName}（${rule.name}），医疗费自付 ${fmtCap(paid)}，资产从 ${fmtCap(prev)} 降至 ${fmtCap(a.capital)}。`);
+              if (!postRetire && cost > Math.max(0, prev)) {
+                eventDetailParts.push(`查出${dxName}（${rule.name}），医疗费需 ${fmtCap(cost)}，积蓄不够，差额记为负债，资产从 ${fmtCap(prev)} 变为 ${fmtCap(a.capital)}（退休前可以负资产，以后靠工资慢慢还）。`);
+              } else if (postRetire && paid < cost) {
+                eventDetailParts.push(`查出${dxName}（${rule.name}），医疗费需 ${fmtCap(cost)}，退休后只花现有积蓄 ${fmtCap(paid)}（不欠债），资产从 ${fmtCap(prev)} 降至 ${fmtCap(a.capital)}。`);
+              } else {
+                eventDetailParts.push(`查出${dxName}（${rule.name}），医疗费自付 ${fmtCap(paid)}，资产从 ${fmtCap(prev)} 降至 ${fmtCap(a.capital)}。`);
+              }
               hitImportant = true;
             }
           }
@@ -1275,7 +1319,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             eventTitle = hitImportant
               ? `${stripBang(eventTitle)}，同月离世`
               : `自然离世 · ${cause}`;
-            eventDetailParts.push(`因「${cause}」离世，生命停在 ${fmtAge(state.month + 1)}（享年 ${natAge} 岁），资产 ${fmtCap(a.capital)} 作为遗产保留。`);
+            eventDetailParts.push(`因「${cause}」离世，生命停在 ${fmtAge(state.month + 1)}（享年 ${natAge} 岁），${a.capital < 0 ? `留下 ${fmtCap(a.capital)} 的负债` : `资产 ${fmtCap(a.capital)} 作为遗产保留`}。`);
             hitImportant = true;
           }
         }
@@ -1358,7 +1402,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         triggerFlash(eventType);
         const fxPal = FX_PALETTE[eventType];
         if (fxPal) {
-          const big = eventType === 'lucky_hit' || eventType === 'fatal' || eventType === 'retire';
+          const big = eventType === 'lucky_hit' || eventType === 'fatal' || eventType === 'refuse' || eventType === 'retire';
           cosmos.pulse = { rgb: fxPal.rgb, t: 0, dur: big ? 950 : 760 };
           cosmos.surge = big ? 0.95 : 0.55;
           const showDom = state.speedId <= 1 || willPause;
@@ -1467,9 +1511,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const deathAge = pa.alive ? END_AGE : Math.floor(START_AGE + pa.deathMonth / 12);
       const ending = pa.alive
         ? '寿终100岁'
-        : (pa.deathKind === 'natural'
-          ? `${deathAge >= 60 ? '寿终' : '早逝'}${deathAge}岁`
-          : `病逝${deathAge}岁`);
+        : (pa.refused
+          ? `放弃治疗${deathAge}岁`
+          : (pa.deathKind === 'natural'
+            ? `${deathAge >= 60 ? '寿终' : '早逝'}${deathAge}岁`
+            : `病逝${deathAge}岁`));
       const rec = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         ts: Date.now(),
@@ -1485,6 +1531,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         diedEarly: !pa.alive,
         deathKind: pa.deathKind || null,
         deathCause: pa.deathCause || null,
+        refused: !!pa.refused,
         ending,
       };
       state.lastRunId = rec.id;
@@ -1507,16 +1554,20 @@ Check your Browserslist config to be sure that your targets are set up correctly
         let life = END_AGE;
         for (let m = 0; m < TOTAL_MONTHS; m++) {
           const ageY = ageYears(m);
-          cap = Math.max(0, cap + calcMonthlyIncome(m, t) - calcMonthlyExpense(m));
+          const netM = calcMonthlyIncome(m, t) - calcMonthlyExpense(m);
+          if (cap >= 0) cap = Math.max(0, cap + netM); else cap += Math.max(0, netM);
           // 绿球：仅 60 岁前
-          if (ageY < RETIRE_AGE && Math.random() < cfg.pLucky && Math.random() < t) cap *= cfg.luckyMult;
-          // 红球：疾病，按年龄段的月发病率
+          if (ageY < RETIRE_AGE && Math.random() < cfg.pLucky && Math.random() < t) cap = luckyBoost(cap, cfg.luckyMult);
+          // 红球：疾病，按年龄段的月发病率；退休前医疗费可致负债，退休后重症选择不治疗
           const band = getDiseaseBand(ageY);
           if (Math.random() < band.pMonth) {
             const sev = pickSeverity(band);
             const rule = DISEASE_SEVERITY[sev];
-            if (rule.fatal) { dead = true; life = ageY; break; }
-            cap = Math.max(0, cap - Math.min(rollMedicalCost(rule), cap));
+            const postRetire = m >= RETIRE_MONTH;
+            if (rule.fatal || (postRetire && sev === 'severe')) { dead = true; life = ageY; break; }
+            const cost = rollMedicalCost(rule);
+            if (postRetire) cap = Math.max(0, cap - Math.min(cost, Math.max(0, cap)));
+            else cap = cap - cost;
           }
           // 自然死亡：按中国城市人口生命表逐月抽样（100 岁封顶）
           if (Math.random() < monthlyNaturalMortality(ageY)) { dead = true; life = ageY; break; }
@@ -1802,7 +1853,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const curExpStage = getExpenseStage(ageYears(state.month));
 
       const evRows = state.eventsLog.slice(0, 12).map(ev => {
-        const dot = ev.type === 'lucky_hit' ? 'bg-emerald-400' : (ev.type === 'fatal' ? 'bg-rose-600' : (ev.type === 'retire' ? 'bg-slate-300' : (ev.type === 'natural' ? 'bg-slate-200' : (ev.type === 'unlucky' ? 'bg-rose-400' : 'bg-amber-400'))));
+        const dot = ev.type === 'lucky_hit' ? 'bg-emerald-400' : ((ev.type === 'fatal' || ev.type === 'refuse') ? 'bg-rose-600' : (ev.type === 'retire' ? 'bg-slate-300' : (ev.type === 'natural' ? 'bg-slate-200' : (ev.type === 'unlucky' ? 'bg-rose-400' : 'bg-amber-400'))));
         return `
           <div class="py-1.5 border-t border-slate-700/50 text-xs flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
@@ -2002,6 +2053,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 每月先扣<span class="text-amber-300">家庭开支</span>（单身 ¥5,500 → 成家 ¥8,500 → 养家高峰 ¥12,500 → 空巢 ¥9,500 → 退休 ¥7,000 → 高龄照护 ¥8,500），剩下的才是净存，不是所有收入都能存下来。
                 60 岁退休后领养老金（约退休前月薪的 40%，基准 ¥1.12 万/月），并且<span class="text-emerald-400">不再有绿球机遇</span>。
                 绿球（翻倍机遇，仅 60 岁前）、<span class="text-rose-400">红球（疾病）</span>与<span class="text-slate-100">自然死亡</span>都按月纯随机触发：疾病概率随年龄上升（轻/中/重症自付医疗费 ¥0.5–150 万，小概率确诊绝症直接离世）；寿命耗尽则自然告别，遗产保留。
+                <span class="text-amber-300">退休前（60 岁前）医疗费全额自付，积蓄不够时资产可以变为负数（负债），之后靠工资慢慢还；退休后（60 岁起）确诊重症则直接选择不治疗、当月走完人生（不扣医疗费，也不欠债）。</span>
                 你会和<span class="text-slate-100">同批 10 万人</span>一起逐月走下去，界面不再显示第几名，而是用<span class="text-amber-300">「前 xx%」分位</span>告诉你排在人群的什么位置。
               </p>
             </div>
@@ -2060,7 +2112,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     <tbody>${probRows}</tbody>
                   </table>
                 </div>
-                <div><span class="text-rose-300 font-medium">医疗费（人民币，按当前购买力计价）</span>：轻症 ¥5,000–¥3 万 · 中症 ¥6 万–¥30 万 · 重症 ¥30 万–¥150 万 · 绝症医治无效直接离世、不扣医疗费（遗产留作终盘净值）。积蓄不够支付时花光当时全部积蓄，不欠债。活到 100 岁视为寿终正寝。</div>
+                <div><span class="text-rose-300 font-medium">医疗费（人民币，按当前购买力计价）</span>：轻症 ¥5,000–¥3 万 · 中症 ¥6 万–¥30 万 · 重症 ¥30 万–¥150 万 · 绝症医治无效直接离世、不扣医疗费（遗产留作终盘净值）。<span class="text-amber-300">退休前（24–59 岁）医疗费全额自付，积蓄不够时差额记为负债、资产可以为负数</span>（每月净结余优先还债，绿球命中时正资产翻倍、负债按同倍率减债；日常生活入不敷出只把积蓄压到 0，不因生活费欠债）。<span class="text-amber-300">退休后（60 岁起）确诊重症直接选择不治疗、当月走完人生</span>（不扣医疗费）；轻/中症只花现有积蓄、不欠债。活到 100 岁视为寿终正寝。</div>
                 <div><span class="text-rose-300 font-medium">病种规则</span>：<span class="text-slate-100">阑尾炎、胆囊切除术一生只会发生一次</span>；其余病种可以复发，但同一个病名 24 个月内不会重复出现。</div>
               </div>
             </details>
@@ -2081,16 +2133,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const ev = state.lastEvent;
         const borderCls = ev.type === 'lucky_hit' ? 'border-emerald-400/60 shadow-emerald-500/20'
           : (ev.type === 'fatal' ? 'border-rose-500/90 shadow-rose-500/30'
+          : (ev.type === 'refuse' ? 'border-rose-400/80 shadow-rose-500/25'
           : (ev.type === 'unlucky' ? 'border-rose-400/60 shadow-rose-500/20'
           : (ev.type === 'natural' ? 'border-slate-300/70 shadow-slate-400/20'
           : (ev.type === 'retire' ? 'border-slate-200/80 shadow-slate-300/25'
-          : (ev.type === 'lucky_miss' ? 'border-amber-400/60 shadow-amber-500/20' : 'border-slate-700/60')))));
+          : (ev.type === 'lucky_miss' ? 'border-amber-400/60 shadow-amber-500/20' : 'border-slate-700/60'))))));
         const badgeCls = ev.type === 'lucky_hit' ? 'bg-emerald-500/20 text-emerald-300'
           : (ev.type === 'fatal' ? 'bg-rose-500/30 text-rose-100'
+          : (ev.type === 'refuse' ? 'bg-rose-500/25 text-rose-200'
           : (ev.type === 'unlucky' ? 'bg-rose-500/20 text-rose-300'
           : (ev.type === 'natural' ? 'bg-slate-300/25 text-slate-100'
           : (ev.type === 'retire' ? 'bg-slate-200/25 text-white'
-          : (ev.type === 'lucky_miss' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300')))));
+          : (ev.type === 'lucky_miss' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300'))))));
         const pctDelta = Number(ev.pctDelta) || 0;
         const pctTxt = fmtPctDelta(pctDelta);
         const pctCls = pctDelta > 0.04 ? 'text-emerald-400' : (pctDelta < -0.04 ? 'text-rose-400' : 'text-slate-400');
@@ -2137,10 +2191,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const deathAgeY = pa.alive ? END_AGE : START_AGE + pa.deathMonth / 12;
 
         const naturalDeath = !pa.alive && pa.deathKind === 'natural';
+        const refused = !pa.alive && !!pa.refused;
         const headCls = pa.alive ? 'text-sky-300' : (naturalDeath ? 'text-slate-300' : 'text-rose-300');
         let title = '跨过百岁的长寿者';
         if (!pa.alive) {
-          if (deathAgeY < 50) title = '英年早逝的旅人';
+          if (refused && deathAgeY >= 60) title = '坦然谢幕的长者';
+          else if (deathAgeY < 50) title = '英年早逝的旅人';
           else if (deathAgeY < 75) title = naturalDeath ? '中途谢幕的旅人' : '中途病退的旅人';
           else title = naturalDeath ? '寿终正寝的长者' : '抱病谢幕的长者';
         } else if (stats.percentile >= 95) title = '站上银河巅峰的幸运者';
@@ -2151,7 +2207,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
           ? '活到了 100 岁，寿终正寝。'
           : (naturalDeath
             ? `生命停在 <span class="font-mono text-slate-200">${fmtAge(pa.deathMonth)}</span>，因「${pa.deathCause}」自然离世（享年 ${Math.floor(deathAgeY)} 岁）。`
-            : `生命停在 <span class="font-mono text-rose-300">${fmtAge(pa.deathMonth)}</span>，因「${pa.deathCause}」医治无效离世（享年 ${Math.floor(deathAgeY)} 岁）。`);
+            : (refused
+              ? `生命停在 <span class="font-mono text-rose-300">${fmtAge(pa.deathMonth)}</span>，退休后确诊「${pa.deathCause}」（重症），选择不治疗，平静离世（享年 ${Math.floor(deathAgeY)} 岁）。`
+              : `生命停在 <span class="font-mono text-rose-300">${fmtAge(pa.deathMonth)}</span>，因「${pa.deathCause}」医治无效离世（享年 ${Math.floor(deathAgeY)} 岁）。`));
 
         root.innerHTML = `
           <div class="w-full max-w-5xl space-y-4 anim-fade-up">
@@ -2171,7 +2229,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 这一生累计收入（工资＋养老金）<span class="font-mono text-emerald-300">${fmtCap(state.playerStats.totalSalary)}</span>，
                 家庭开支花掉 <span class="font-mono text-rose-300">${fmtCap(state.playerStats.totalExpense)}</span>，靠收入净存下 <span class="font-mono text-sky-300">${fmtSigned(state.playerStats.totalSalary - state.playerStats.totalExpense)}</span>；
                 60 岁前抓住绿球 <span class="text-emerald-400 font-semibold">${pa.luckySeized}</span> 次、错过 <span class="text-amber-300 font-semibold">${pa.luckyMissed}</span> 次；
-                共遭遇疾病 <span class="text-rose-400 font-semibold">${pa.unluckyHits}</span> 次，医疗支出累计 <span class="font-mono text-rose-300">${fmtCap(pa.medicalSpent)}</span>${pa.fatalHit ? '，最终被绝症夺去生命' : ''}。
+                共遭遇疾病 <span class="text-rose-400 font-semibold">${pa.unluckyHits}</span> 次，医疗支出累计 <span class="font-mono text-rose-300">${fmtCap(pa.medicalSpent)}</span>${pa.refused ? '，退休后确诊重症选择不治疗' : (pa.fatalHit ? '，最终被绝症夺去生命' : '')}。
                 ${pa.alive ? `同批 10 万人里有 <span class="font-mono text-sky-300">${survivors.toLocaleString('en-US')}</span> 人活到 100 岁` : `此刻同批 10 万人中还有 <span class="font-mono text-sky-300">${survivors.toLocaleString('en-US')}</span> 人健在`}；首富的天赋其实只有 <span class="font-mono text-emerald-300">${richest.talent.toFixed(2)}</span>（终盘 ${fmtCap(richest.capital)}）。
               </p>
               <div class="text-xs text-slate-400 border-t border-slate-700/50 pt-2">
