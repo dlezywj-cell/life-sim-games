@@ -1225,6 +1225,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
           playerCap: INITIAL_CAPITAL,
           medianCap: INITIAL_CAPITAL,
           top5Cap: INITIAL_CAPITAL,
+          netCum: INITIAL_CAPITAL,   // 累计净结余（含本金）：本金 + 工资/养老金净结余 + 缺口冲销 − 医疗支出
+          pnlCum: 0,                 // 累计投资盈亏（股票部分）：与 netCum 之和 = 净值
         }],
         eventsLog: [],
         lastEvent: {
@@ -1554,6 +1556,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
           playerCap: pa.capital,
           medianCap: stats.medianCap,
           top5Cap: stats.top5Cap,
+          // 资产构成拆解（与终盘账本同口径）：净值 = 累计净结余 + 累计投资盈亏
+          netCum: INITIAL_CAPITAL + (state.playerStats.totalSalary - state.playerStats.totalExpense + state.playerStats.absorbed) - (pa.medicalSpent || 0),
+          pnlCum: state.playerStats.totalPnl,
         });
       }
 
@@ -1859,10 +1864,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       // 纵轴：绝对值坐标（线性金额轴，不用对数）——底线取 0（有负债时取负债最低点），
       // 顶线取历史最高净值向上取整到「1 / 2 / 2.5 / 5 × 10^k」的整齐刻度（约 3 格）
+      // 资产构成拆解（游戏三）：累计净结余（本金＋工资/养老金净结余＋缺口冲销−医疗支出）与累计投资盈亏，两者之和 = 净值；
+      // 没有这两个字段时（游戏一）自动跳过，只画原来的三线
+      const hasComp = state.history.every(pt => typeof pt.netCum === 'number' && typeof pt.pnlCum === 'number');
       let minV = 0, maxV = INITIAL_CAPITAL;
       for (const pt of state.history) {
         minV = Math.min(minV, pt.playerCap, pt.medianCap, pt.top5Cap);
         maxV = Math.max(maxV, pt.playerCap, pt.medianCap, pt.top5Cap);
+        if (hasComp) { minV = Math.min(minV, pt.netCum, pt.pnlCum); maxV = Math.max(maxV, pt.netCum, pt.pnlCum); }
       }
       const niceStep = span => {
         const raw = Math.max(1, span / 3);
@@ -1919,8 +1928,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
         ctx.stroke();
         ctx.restore();
       };
+      if (hasComp) {
+        // 净值与累计净结余线之间的色块 = 累计投资盈亏：盈利淡红、亏损淡绿（A 股红涨绿跌）
+        for (let i = 1; i < state.history.length; i++) {
+          const a = state.history[i - 1], b = state.history[i];
+          const x1 = xAt(a.month), x2 = xAt(b.month);
+          const n1 = yAt(a.netCum), n2 = yAt(b.netCum), p1 = yAt(a.playerCap), p2 = yAt(b.playerCap);
+          const gain = (a.playerCap - a.netCum) + (b.playerCap - b.netCum) >= 0;
+          ctx.fillStyle = gain ? 'rgba(248,113,113,0.11)' : 'rgba(52,211,153,0.11)';
+          ctx.beginPath(); ctx.moveTo(x1, n1); ctx.lineTo(x2, n2); ctx.lineTo(x2, p2); ctx.lineTo(x1, p1); ctx.closePath(); ctx.fill();
+        }
+      }
       drawLine('top5Cap', '#34d399', 1.3, [4, 3]);
       drawLine('medianCap', '#94a3b8', 1.2, [2, 2]);
+      if (hasComp) {
+        drawLine('netCum', '#38bdf8', 1.5);   // 累计净结余：本金＋工资/养老金净结余＋缺口冲销−医疗支出
+        drawLine('pnlCum', '#fb7185', 1.5);   // 累计投资盈亏：股票部分累计赚亏
+      }
       drawLine('playerCap', '#fbbf24', 2.2);
 
       const last = state.history[state.history.length - 1];
@@ -2322,6 +2346,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const cashNow = Math.max(0, totalNow) - stockNow;
       const avgAlloc = ps.allocMonths ? Math.round(ps.allocSum / ps.allocMonths) : pa.alloc;
       const cumNet = ps.totalSalary - ps.totalExpense;
+      const cumNetLine = INITIAL_CAPITAL + cumNet + ps.absorbed - pa.medicalSpent; // 与净值航迹的累计净结余线同口径（含本金）
       const dotOf = t => (t === 'surge' || t === 'meltup') ? 'bg-amber-300'
         : ((t === 'plunge' || t === 'meltdown') ? 'bg-orange-500'
         : ((t === 'fatal' || t === 'refuse') ? 'bg-rose-600'
@@ -2406,17 +2431,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
             <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 p-2">
               <div class="text-slate-400">累计投资盈亏 / 累计净结余</div>
-              <div class="font-semibold tabular-nums ${ps.totalPnl >= 0 ? 'text-amber-300' : 'text-orange-400'}">${fmtSigned(Math.round(ps.totalPnl))}</div>
-              <div class="text-slate-500 tabular-nums">净结余 ${fmtSigned(Math.round(cumNet))}</div>
+              <div class="font-semibold tabular-nums ${ps.totalPnl >= 0 ? 'text-amber-300' : 'text-orange-400'}">${fmtSigned(Math.round(ps.totalPnl))} <span class="text-[11px] font-normal text-slate-500">投资盈亏</span></div>
+              <div class="text-slate-500 tabular-nums">净结余（含本金）<span class="${cumNetLine >= 0 ? 'text-sky-300' : 'text-orange-400'}">${fmtSigned(Math.round(cumNetLine))}</span></div>
             </div>
           </div>
 
           <div class="space-y-1">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>净值航迹 · 年龄 24→100 岁（绝对值）</span>
-              <span><span class="text-amber-300">■ 你</span> · <span class="text-emerald-400">╌ 前5%</span></span>
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-slate-400">
+              <span>净值航迹 · 年龄 24→100 岁（绝对值 · 构成拆解）</span>
+              <span><span class="text-amber-300">━ 你</span> · <span class="text-sky-300">━ 净结余</span> · <span class="text-rose-300">━ 投资盈亏</span> · <span class="text-emerald-400">╌ 前5%</span></span>
             </div>
             <canvas id="scoreboard-chart" class="w-full block"></canvas>
+            <div class="text-[10px] text-slate-500 leading-snug">净值 = 累计净结余（含本金 ¥3万；工资/养老金净结余 ＋ 缺口冲销 − 医疗支出）＋ 累计投资盈亏；两线之间淡红=投资盈利 / 淡绿=亏损</div>
           </div>
 
           <div class="border-t border-slate-700/60 pt-2">
@@ -3053,10 +3079,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
             <div class="space-glass-strong rounded-2xl p-4 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-semibold text-white">净值航迹 · 横轴年龄 24→100 岁（绝对值坐标 · 线性金额轴 · 每年 1 个采样点）</span>
-                <span class="text-slate-400"><span class="text-amber-300">━ 你</span> · <span class="text-emerald-400">╌ 前5%</span> · <span>╌ 中位数</span></span>
+                <span class="font-semibold text-white">净值航迹 · 横轴年龄 24→100 岁（绝对值坐标 · 线性金额轴 · 每年 1 个采样点 · 构成拆解）</span>
+                <span class="text-slate-400"><span class="text-amber-300">━ 你（净值）</span> · <span class="text-sky-300">━ 累计净结余</span> · <span class="text-rose-300">━ 累计投资盈亏</span> · <span class="text-emerald-400">╌ 前5%</span> · <span>╌ 中位数</span></span>
               </div>
               <canvas id="debrief-trajectory" class="w-full block"></canvas>
+              <div class="text-[11px] text-slate-500 leading-relaxed">拆解口径：净值 = 累计净结余（含本金 ¥3万 ＋ 工资/养老金净结余 ＋ 生活费缺口冲销 − 医疗支出）＋ 累计投资盈亏（股票部分）；净值线与累计净结余线之间的色块即投资盈亏——淡红 = 盈利、淡绿 = 亏损。</div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
