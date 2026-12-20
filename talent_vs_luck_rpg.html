@@ -282,7 +282,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     //  Core Constants — Pure Monthly Pluchino (2018) Simulation
     //  24 岁毕业启程 → 60 岁退休（绿球消失）→ 100 岁寿终正寝
     // =========================================================================
-    const TOTAL_AGENTS = 1000;
+    const TOTAL_AGENTS = 100000; // 同批 10 万人（排名按分位数「前 xx%」展示）
     const START_AGE = 24;   // 大学毕业、参加工作
     const RETIRE_AGE = 60;  // 进入老年：不再有绿球，只剩疾病（红球）风险
     const END_AGE = 100;  // 寿命上限（理想最大限度）：活到 100 岁即圆满寿终
@@ -558,14 +558,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
     // 天赋缩放：tMult = 0.4 + T（T=0.60 → ×1.00，T=0.82 → ×1.22，T=0.45 → ×0.85）
     // 60–100 岁：领养老金，约为退休前月薪的 40%（基准约 ¥11,200/月），不再有绿球
     const PENSION_RATE = 0.40;
-    function calcMonthlyIncome(month, talent) {
+    // 与天赋无关的月收入基数（每月只算一次，10 万人模拟时逐人只需乘 (0.4+T)）
+    function incomeBase(month) {
       const age = ageYears(month);
-      const tMult = 0.4 + talent;
       if (age < RETIRE_AGE) {
         const progress = Math.max(0, (age - START_AGE) / (RETIRE_AGE - START_AGE));
-        return Math.round(START_SALARY * (1 + 1.8 * Math.pow(progress, 1.45)) * tMult);
+        return START_SALARY * (1 + 1.8 * Math.pow(progress, 1.45));
       }
-      return Math.round(START_SALARY * 2.8 * PENSION_RATE * tMult);
+      return START_SALARY * 2.8 * PENSION_RATE;
+    }
+    function calcMonthlyIncome(month, talent) {
+      return Math.round(incomeBase(month) * (0.4 + talent));
     }
 
     // 家庭开支（每月固定出账，人民币/月，按当前购买力计价）
@@ -1028,7 +1031,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
           luckyMissed: 0,
           unluckyHits: 0,   // 疾病次数（含绝症）
           medicalSpent: 0,  // 累计医疗支出
-          diseaseLog: {},   // 病名 -> 最近一次发病月份（阑尾炎等一生一次、其余 24 个月冷却）
+          // 病名 -> 最近一次发病月份（阑尾炎等一生一次、其余 24 个月冷却）；仅主角需要叙事级病名
+          diseaseLog: i === 0 ? {} : null,
           fatalHit: false,  // 是否患绝症（红球绝症）
           deathKind: null,  // 'disease' 绝症 | 'natural' 寿数到了自然离世 | null 在世
           alive: true,
@@ -1063,27 +1067,84 @@ Check your Browserslist config to be sure that your targets are set up correctly
           capBefore: INITIAL_CAPITAL,
           capAfter: INITIAL_CAPITAL,
           rankDelta: 0,
+          pctDelta: 0,
         },
         scoreboardOpen: false,
         parallelStats: null,
         playerStats: { name: preset.name, totalSalary: 0, totalExpense: 0 },
       };
 
+      state.worldStats = computeWorldStats();
+
       clearMainFx();
       cosmos.targetSpeed = 1.0;
       renderAll();
     }
 
+    // ---- 分位数显示（10 万人中的头部占比：前 50% / 前 0.3% / 前 <0.1%） ----
+    function fmtTopPct(p) {
+      if (!Number.isFinite(p)) return '—';
+      if (p < 0.1) return '前 <0.1%';
+      if (p < 10) return `前 ${p.toFixed(1)}%`;
+      return `前 ${Math.round(p)}%`;
+    }
+    function fmtBeatPct(b) {
+      if (!Number.isFinite(b)) return '—';
+      if (b >= 99.9) return b.toFixed(2);
+      return b.toFixed(1);
+    }
+    // 分位变动（百分点）：正数 = 分位上升（名次前进），负数 = 下滑
+    function fmtPctDelta(d) {
+      if (!Number.isFinite(d) || Math.abs(d) < 0.05) return '—';
+      const arrow = d > 0 ? '▲' : '▼';
+      const v = Math.abs(d);
+      return `${arrow}${v < 10 ? v.toFixed(1) : Math.round(v)}`;
+    }
+
+    // 原地快速选择：把第 k 小（0 起）的元素放到 arr[k]，返回它。O(n) 均摊，避免 10 万人每月全排序。
+    function quickselectKth(arr, k) {
+      let lo = 0, hi = arr.length - 1;
+      while (lo < hi) {
+        const pivot = arr[(lo + hi) >> 1];
+        let i = lo, j = hi;
+        while (i <= j) {
+          while (arr[i] < pivot) i++;
+          while (arr[j] > pivot) j--;
+          if (i <= j) { const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp; i++; j--; }
+        }
+        if (k <= j) hi = j;
+        else if (k >= i) lo = i;
+        else break;
+      }
+      return arr[k];
+    }
+
+    const _capScratch = new Float64Array(TOTAL_AGENTS);
+    function computeWorldStats() {
+      const agents = state.agents;
+      const n = agents.length;
+      if (!n) return { medianCap: INITIAL_CAPITAL, top5Cap: INITIAL_CAPITAL, rank: 1, topPct: 0, beatPct: 100, percentile: 100 };
+      const pCap = agents[0].capital;
+      let higher = 0, tied = 0;
+      const buf = _capScratch;
+      for (let i = 0; i < n; i++) {
+        const c = agents[i].capital;
+        if (c > pCap) higher++;
+        else if (c === pCap) tied++;
+        buf[i] = c;
+      }
+      const medianCap = quickselectKth(buf, Math.floor(n * 0.5));
+      const top5Cap = quickselectKth(buf, Math.floor(n * 0.95));
+      // 并列时取并列区间的中位名次（开局全员同资产 = 正中间 前 50%，而不是虚假的第 1 名）
+      const rank = higher + Math.floor(tied / 2) + 1;
+      const topPct = (rank / n) * 100;                 // 头部占比：名次 / 总人数
+      const beatPct = ((n - rank) / Math.max(1, n - 1)) * 100; // 跑赢比例
+      return { medianCap, top5Cap, rank, topPct, beatPct, percentile: beatPct };
+    }
+
     function getWorldStats() {
-      const caps = state.agents.map(a => a.capital).sort((a, b) => a - b);
-      const medianCap = caps[Math.floor(caps.length * 0.5)];
-      const top5Cap = caps[Math.floor(caps.length * 0.95)];
-      const pCap = state.agents[0].capital;
-      let higher = 0;
-      for (const a of state.agents) if (a.capital > pCap) higher++;
-      const rank = higher + 1;
-      const percentile = ((TOTAL_AGENTS - rank) / (TOTAL_AGENTS - 1)) * 100;
-      return { medianCap, top5Cap, rank, percentile };
+      if (!state.worldStats) state.worldStats = computeWorldStats();
+      return state.worldStats;
     }
 
     function stepOneMonth(visualFeedback = true) {
@@ -1095,7 +1156,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       const cfg = state.worldConfig;
       const pa = state.agents[0];
-      const beforeRank = getWorldStats().rank;
+      const beforeWorld = getWorldStats();
+      const beforeRank = beforeWorld.rank;
+      const beforeTopPct = beforeWorld.topPct;
       const capBefore = pa.capital;
       const ageY = ageYears(state.month);
       const band = getDiseaseBand(ageY);
@@ -1111,15 +1174,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
       let hitImportant = false;
       let evAmount = 0, evAge = 0, evCause = '';
 
-      // Advance all 1,000 agents by 1 month (dead agents are frozen as estate)
+      // 与个人无关的月度常量先算一次，10 万人循环里只做乘加与抽样
+      const monthNow = state.month;
+      const incBase = incomeBase(monthNow);
+      const expMonth = calcMonthlyExpense(monthNow);
+      const natMortMonth = monthlyNaturalMortality(ageY);
+      const pDiseaseMonth = band.pMonth;
+
+      // Advance all 100,000 agents by 1 month (dead agents are frozen as estate)
       for (let i = 0; i < TOTAL_AGENTS; i++) {
         const a = state.agents[i];
         if (!a.alive) continue;
 
-        const inc = calcMonthlyIncome(state.month, a.talent);
-        const exp = calcMonthlyExpense(state.month);
-        a.capital = Math.max(0, a.capital + inc - exp); // 先扣家庭开支，剩下的才是净存
-        if (i === 0) { playerSalary = inc; playerExpense = exp; }
+        const inc = Math.round(incBase * (0.4 + a.talent));
+        a.capital = Math.max(0, a.capital + inc - expMonth); // 先扣家庭开支，剩下的才是净存
+        if (i === 0) { playerSalary = inc; playerExpense = expMonth; }
 
         // 绿球机遇：仅在 60 岁前出现（pure probability）
         if (canGreen && Math.random() < cfg.pLucky) {
@@ -1146,13 +1215,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
         }
 
         // 红球 = 疾病：按年龄段月发病率触发；轻/中/重症花医疗费，绝症直接离世
-        if (Math.random() < band.pMonth) {
+        // 病名与一生一次/冷却规则只影响主角叙事（NPC 的医疗费只取决于病情等级），NPC 跳过病名抽取以省算力
+        if (Math.random() < pDiseaseMonth) {
           a.unluckyHits++;
           const sev = pickSeverity(band);
           const rule = DISEASE_SEVERITY[sev];
-          const dxName = pickDiseaseName(sev, a, state.month);
-          if (!a.diseaseLog) a.diseaseLog = {};
-          a.diseaseLog[dxName] = state.month;
+          let dxName = '';
+          if (i === 0) {
+            dxName = pickDiseaseName(sev, a, monthNow);
+            if (!a.diseaseLog) a.diseaseLog = {};
+            a.diseaseLog[dxName] = monthNow;
+          }
           if (rule.fatal) {
             a.alive = false;
             a.fatalHit = true;
@@ -1189,8 +1262,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         // 自然死亡：按中国城市人口生命表逐月独立抽样（与绿球/疾病相互独立；100 岁封顶）
         // 寿数到了就自然离世，遗产保留为终盘净值；绝症当月已离世的不会重复判自然死亡
-        if (a.alive && Math.random() < monthlyNaturalMortality(ageY)) {
-          const cause = pickNaturalCause(ageY);
+        if (a.alive && Math.random() < natMortMonth) {
+          const cause = i === 0 ? pickNaturalCause(ageY) : null;
           const natAge = Math.floor(START_AGE + (state.month + 1) / 12);
           a.alive = false;
           a.deathKind = 'natural';
@@ -1228,8 +1301,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
       state.month += 1;
       state.playerStats.totalSalary += playerSalary;
       state.playerStats.totalExpense += playerExpense;
-      const stats = getWorldStats();
+      state.worldStats = computeWorldStats();
+      const stats = state.worldStats;
       const rankDelta = beforeRank - stats.rank;
+      const pctDelta = beforeTopPct - stats.topPct; // 正数 = 分位上升
 
       // Record yearly snapshot for trajectory chart（离世当月也记一个点）
       if (state.month % 12 === 0 || state.month === TOTAL_MONTHS || !pa.alive) {
@@ -1254,6 +1329,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           title: eventTitle,
           capAfter: pa.capital,
           rankAfter: stats.rank,
+          topPctAfter: stats.topPct,
         });
       }
 
@@ -1269,6 +1345,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
         capAfter: pa.capital,
         rankDelta,
         rankAfter: stats.rank,
+        pctDelta,
+        topPctAfter: stats.topPct,
       };
 
       // 事件是否会被自动暂停（任何倍速下都成立）与本步是否终结这一生
@@ -1400,6 +1478,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         talent: Number(pa.talent.toFixed(2)),
         capital: pa.capital,
         rank: stats.rank,
+        topPct: Number(stats.topPct.toFixed(2)),
         luckySeized: pa.luckySeized,
         unluckyHits: pa.unluckyHits,
         medicalSpent: pa.medicalSpent,
@@ -1575,11 +1654,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
         ctx.fillText(fmtCap(cv), 2, y + 4);
       }
 
-      for (let i = 1; i < state.agents.length; i++) {
+      // 10 万人无法逐个落点：等距抽样约 1,500 个点展示分布形态（首富与主角另画）
+      const nAgents = state.agents.length;
+      const stride = Math.max(1, Math.floor(nAgents / 1500));
+      ctx.fillStyle = 'rgba(148,163,184,0.34)';
+      for (let i = 1; i < nAgents; i += stride) {
         const a = state.agents[i];
-        ctx.fillStyle = 'rgba(148,163,184,0.34)';
         ctx.beginPath();
-        ctx.arc(xAt(a.talent), yAt(a.capital), 2.3, 0, Math.PI * 2);
+        ctx.arc(xAt(a.talent), yAt(a.capital), 2.0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1696,7 +1778,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <button onclick="GameUI.toggleScoreboard()"
               class="space-glass rounded-full px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 sm:gap-2 text-xs hover:border-amber-400/70 cursor-pointer shrink-0 whitespace-nowrap">
               <span class="text-amber-300 font-semibold tabular-nums">${fmtCap(pa.capital)}</span>
-              <span class="text-slate-400 tabular-nums">#${stats.rank}</span>
+              <span class="text-slate-400 tabular-nums">${fmtTopPct(stats.topPct)}</span>
               <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">${state.scoreboardOpen ? '收起' : '计分牌'}</span>
             </button>
           `}
@@ -1751,9 +1833,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
               <div class="text-slate-500 tabular-nums">中位 ${fmtCap(stats.medianCap)}</div>
             </div>
             <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 p-2.5">
-              <div class="text-slate-400">世界排名</div>
-              <div class="text-base font-semibold tabular-nums text-white">#${stats.rank}<span class="text-xs text-slate-400">/1000</span></div>
-              <div class="text-slate-500 tabular-nums">跑赢 ${stats.percentile.toFixed(0)}%</div>
+              <div class="text-slate-400">世界分位 · 同批 10 万人</div>
+              <div class="text-base font-semibold tabular-nums text-white">${fmtTopPct(stats.topPct)}</div>
+              <div class="text-slate-500 tabular-nums">第 ${stats.rank.toLocaleString('en-US')} 名</div>
+              <div class="text-slate-500 tabular-nums">跑赢 ${fmtBeatPct(stats.beatPct)}% 的同批人</div>
             </div>
             <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 p-2">
               <div class="text-slate-400">才能系数 T</div>
@@ -1857,7 +1940,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                       <th class="text-left font-medium px-2.5 py-1.5">世界</th>
                       <th class="text-right font-medium px-2.5 py-1.5">天赋 T</th>
                       <th class="text-right font-medium px-2.5 py-1.5">终盘净值</th>
-                      <th class="text-right font-medium px-2.5 py-1.5">排名</th>
+                      <th class="text-right font-medium px-2.5 py-1.5">分位</th>
                       <th class="text-right font-medium px-2.5 py-1.5">抓绿球</th>
                       <th class="text-right font-medium px-2.5 py-1.5">疾病 · 医疗费</th>
                       <th class="text-right font-medium px-2.5 py-1.5">终局</th>
@@ -1872,7 +1955,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         <td class="px-2.5 py-1.5">${r.world}</td>
                         <td class="px-2.5 py-1.5 text-right font-mono">${Number(r.talent).toFixed(2)}</td>
                         <td class="px-2.5 py-1.5 text-right font-mono text-amber-300">${fmtCap(r.capital)}</td>
-                        <td class="px-2.5 py-1.5 text-right">#${r.rank}</td>
+                        <td class="px-2.5 py-1.5 text-right">${r.topPct != null ? fmtTopPct(r.topPct) : (r.rank ? fmtTopPct((r.rank / 1000) * 100) : '—')}</td>
                         <td class="px-2.5 py-1.5 text-right">${r.luckySeized} 次</td>
                         <td class="px-2.5 py-1.5 text-right">${r.unluckyHits ?? 0} 次 · ${fmtCap(r.medicalSpent || 0)}</td>
                         <td class="px-2.5 py-1.5 text-right ${r.diedEarly ? 'text-rose-300' : 'text-slate-400'}">${r.ending || '寿终100岁'}</td>
@@ -1919,6 +2002,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 每月先扣<span class="text-amber-300">家庭开支</span>（单身 ¥5,500 → 成家 ¥8,500 → 养家高峰 ¥12,500 → 空巢 ¥9,500 → 退休 ¥7,000 → 高龄照护 ¥8,500），剩下的才是净存，不是所有收入都能存下来。
                 60 岁退休后领养老金（约退休前月薪的 40%，基准 ¥1.12 万/月），并且<span class="text-emerald-400">不再有绿球机遇</span>。
                 绿球（翻倍机遇，仅 60 岁前）、<span class="text-rose-400">红球（疾病）</span>与<span class="text-slate-100">自然死亡</span>都按月纯随机触发：疾病概率随年龄上升（轻/中/重症自付医疗费 ¥0.5–150 万，小概率确诊绝症直接离世）；寿命耗尽则自然告别，遗产保留。
+                你会和<span class="text-slate-100">同批 10 万人</span>一起逐月走下去，界面不再显示第几名，而是用<span class="text-amber-300">「前 xx%」分位</span>告诉你排在人群的什么位置。
               </p>
             </div>
             <div class="space-y-2">
@@ -2007,8 +2091,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
           : (ev.type === 'natural' ? 'bg-slate-300/25 text-slate-100'
           : (ev.type === 'retire' ? 'bg-slate-200/25 text-white'
           : (ev.type === 'lucky_miss' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300')))));
-        const rankTxt = ev.rankDelta > 0 ? `▲${ev.rankDelta}` : (ev.rankDelta < 0 ? `▼${Math.abs(ev.rankDelta)}` : '—');
-        const rankCls = ev.rankDelta > 0 ? 'text-emerald-400' : (ev.rankDelta < 0 ? 'text-rose-400' : 'text-slate-400');
+        const pctDelta = Number(ev.pctDelta) || 0;
+        const pctTxt = fmtPctDelta(pctDelta);
+        const pctCls = pctDelta > 0.04 ? 'text-emerald-400' : (pctDelta < -0.04 ? 'text-rose-400' : 'text-slate-400');
 
         // Keep the center open so you feel flying forward through deep space!
         const fxPal = ev.type !== 'calm' ? FX_PALETTE[ev.type] : null;
@@ -2028,7 +2113,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                   <span class="text-xs px-2 py-0.5 rounded-full font-medium ${badgeCls}">${ev.ageText}</span>
                   <span class="text-sm font-semibold text-white">${ev.title}</span>
                 </div>
-                <span class="text-xs font-mono tabular-nums ${rankCls}">排名 ${rankTxt}</span>
+                <span class="text-xs font-mono tabular-nums ${pctCls}">分位 ${pctTxt}</span>
               </div>
               <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${ev.detail}</p>
               <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 text-xs border-t border-slate-700/50 text-slate-400 tabular-nums">
@@ -2046,7 +2131,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const pa = state.agents[0];
         const stats = getWorldStats();
         const ps = state.parallelStats;
-        const richest = [...state.agents].sort((a, b) => b.capital - a.capital)[0];
+        let richest = state.agents[0];
+        for (const a of state.agents) if (a.capital > richest.capital) richest = a;
         const survivors = state.agents.filter(a => a.alive).length;
         const deathAgeY = pa.alive ? END_AGE : START_AGE + pa.deathMonth / 12;
 
@@ -2076,8 +2162,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                   <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">${title}</h2>
                 </div>
                 <div class="text-right">
-                  <div class="text-xs text-slate-400">终盘净值 / 排名</div>
-                  <div class="text-xl font-bold tabular-nums text-amber-300">${fmtCap(pa.capital)} <span class="text-sm font-normal text-slate-200">#${stats.rank}/1000</span></div>
+                  <div class="text-xs text-slate-400">终盘净值 / 分位（10 万人中）</div>
+                  <div class="text-xl font-bold tabular-nums text-amber-300">${fmtCap(pa.capital)} <span class="text-sm font-normal text-slate-200">${fmtTopPct(stats.topPct)}</span></div>
                 </div>
               </div>
               <p class="text-sm text-slate-300 leading-relaxed">
@@ -2086,7 +2172,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 家庭开支花掉 <span class="font-mono text-rose-300">${fmtCap(state.playerStats.totalExpense)}</span>，靠收入净存下 <span class="font-mono text-sky-300">${fmtSigned(state.playerStats.totalSalary - state.playerStats.totalExpense)}</span>；
                 60 岁前抓住绿球 <span class="text-emerald-400 font-semibold">${pa.luckySeized}</span> 次、错过 <span class="text-amber-300 font-semibold">${pa.luckyMissed}</span> 次；
                 共遭遇疾病 <span class="text-rose-400 font-semibold">${pa.unluckyHits}</span> 次，医疗支出累计 <span class="font-mono text-rose-300">${fmtCap(pa.medicalSpent)}</span>${pa.fatalHit ? '，最终被绝症夺去生命' : ''}。
-                ${pa.alive ? `同批 1,000 人里有 <span class="font-mono text-sky-300">${survivors}</span> 人活到 100 岁` : `此刻同批 1,000 人中还有 <span class="font-mono text-sky-300">${survivors}</span> 人健在`}；首富的天赋其实只有 <span class="font-mono text-emerald-300">${richest.talent.toFixed(2)}</span>（终盘 ${fmtCap(richest.capital)}）。
+                ${pa.alive ? `同批 10 万人里有 <span class="font-mono text-sky-300">${survivors.toLocaleString('en-US')}</span> 人活到 100 岁` : `此刻同批 10 万人中还有 <span class="font-mono text-sky-300">${survivors.toLocaleString('en-US')}</span> 人健在`}；首富的天赋其实只有 <span class="font-mono text-emerald-300">${richest.talent.toFixed(2)}</span>（终盘 ${fmtCap(richest.capital)}）。
               </p>
               <div class="text-xs text-slate-400 border-t border-slate-700/50 pt-2">
                 ${state.isNewRecord
@@ -2106,7 +2192,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div class="space-glass-strong rounded-2xl p-4 space-y-2">
                 <div class="flex items-center justify-between text-xs">
-                  <span class="font-semibold text-white">1,000 人才能系数 T vs 最终财富（对数坐标）</span>
+                  <span class="font-semibold text-white">10 万人才能系数 T vs 最终财富（对数坐标 · 抽样展示）</span>
                   <span class="text-slate-400"><span class="text-amber-300">● 你</span> · <span class="text-emerald-400">● 首富</span></span>
                 </div>
                 <canvas id="debrief-scatter" class="w-full block"></canvas>
