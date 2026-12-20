@@ -172,11 +172,75 @@ Check your Browserslist config to be sure that your targets are set up correctly
     const TOTAL_AGENTS = 1000;
     const START_AGE = 24;   // 大学毕业、参加工作
     const RETIRE_AGE = 60;  // 进入老年：不再有绿球，只剩疾病（红球）风险
-    const END_AGE = 100;
-    const TOTAL_MONTHS = (END_AGE - START_AGE) * 12; // 912 months（24 → 100 岁）
+    const END_AGE = 100;  // 寿命上限（理想最大限度）：活到 100 岁即圆满寿终
+    const TOTAL_MONTHS = (END_AGE - START_AGE) * 12; // 上限 912 months（24 → 100 岁）
     const INITIAL_CAPITAL = 30000;                   // 初始积蓄 ¥30,000（毕业时攒下的第一笔钱）
     const START_SALARY = 10000;                      // 24 岁毕业起薪 ¥10,000/月（T=0.60 基准）
-    const RECORDS_KEY = 'talent_vs_luck_records_v4'; // 本机历史最佳存档键（v4：人民币计价 + 家庭开支 + 病种规则版）
+    const RECORDS_KEY = 'talent_vs_luck_records_v5'; // 本机历史最佳存档键（v5：人民币 + 家庭开支 + 病种规则 + 城市寿命表版）
+
+    // -------------------------------------------------------------------------
+    //  中国城市人口寿命分布（全因死亡风险）
+    //  锚点取七普（2020）分年龄年死亡率（每千人）：20 岁 0.31‰ · 40 岁 1.00‰ ·
+    //  60 岁 6.21‰ · 80 岁 50.61‰ · 90 岁 143.9‰ · 100 岁 237.43‰。
+    //  锚点间按对数线性插值（死亡率随年龄近似指数上升），20 岁以下沿用 20 岁值。
+    //  生命表是全因死亡：月死亡率 m月 = 1 − (1 − q年)^(1/12)。其中红球「绝症」已占去
+    //  d月 = 月发病概率 × 绝症权重，剩余的才是「自然死亡」按月抽样：
+    //  1 − (1 − d月)(1 − n月) = m月 → n月 = 1 − (1 − m月)/(1 − d月)（下限 0；年轻段绝症风险高于表值）。
+    //  按此竞争风险口径：24 岁起平均终老约 80.7 岁、中位约 83.1 岁，活到 100 岁约 3.0%
+    //  （与生命表口径 81.1 / 83.3 / 3.0% 基本一致，出生预期寿命约 80.6 岁）。
+    // -------------------------------------------------------------------------
+    const MORTALITY_ANCHORS = [
+      [20, 0.00031],
+      [40, 0.00100],
+      [60, 0.00621],
+      [80, 0.05061],
+      [90, 0.14390],
+      [100, 0.23743],
+    ];
+
+    function annualNaturalMortality(age) {
+      const A = MORTALITY_ANCHORS;
+      if (age <= A[0][0]) return A[0][1];
+      for (let k = 1; k < A.length; k++) {
+        if (age <= A[k][0]) {
+          const t = (age - A[k - 1][0]) / (A[k][0] - A[k - 1][0]);
+          return Math.exp(Math.log(A[k - 1][1]) * (1 - t) + Math.log(A[k][1]) * t);
+        }
+      }
+      return A[A.length - 1][1];
+    }
+
+    // 生命表给出的全因月死亡概率
+    function monthlyAllCauseMortality(age) {
+      return 1 - Math.pow(1 - annualNaturalMortality(age), 1 / 12);
+    }
+
+    // 红球绝症已占用的月死亡概率：月发病概率 × 绝症权重（与主循环疾病抽样一致）
+    function monthlyFatalDiseaseMortality(age) {
+      const band = getDiseaseBand(age);
+      return band.pMonth * band.weights.fatal;
+    }
+
+    // 自然死亡月概率 = 生命表全因月死亡 − 绝症已占用的部分（竞争风险余量；下限 0）
+    function monthlyNaturalMortality(age) {
+      const m = monthlyAllCauseMortality(age);
+      const d = monthlyFatalDiseaseMortality(age);
+      return Math.max(0, 1 - (1 - m) / (1 - d));
+    }
+
+    // 从 24 岁起活到各年龄的概率（全因：绝症 + 自然死亡逐月合成，供概率面板展示）
+    function naturalSurvivalSeries() {
+      const series = { 24: 1 };
+      let Sx = 1;
+      for (let m = 0; m < TOTAL_MONTHS; m++) {
+        const age = START_AGE + m / 12;
+        const d = monthlyFatalDiseaseMortality(age);
+        const n = monthlyNaturalMortality(age);
+        Sx *= (1 - d) * (1 - n);
+        if ((m + 1) % 12 === 0) series[START_AGE + (m + 1) / 12] = Sx;
+      }
+      return series;
+    }
 
     const WORLD_PRESETS = {
       balanced: {
@@ -231,6 +295,20 @@ Check your Browserslist config to be sure that your targets are set up correctly
     //  · 其余病种允许复发，但同一个病名 24 个月内不再重复
     const DISEASE_ONCE = { '阑尾炎': true, '胆囊切除术': true };
     const DISEASE_COOLDOWN_MONTHS = 24;
+
+    // 自然死亡（寿命耗尽）的常见直接原因：按年龄分段抽取，仅用于叙事展示
+    const NATURAL_CAUSES = [
+      { below: 45,  names: ['意外事故', '意外事故', '急性心脑血管病', '恶性肿瘤'] },
+      { below: 60,  names: ['恶性肿瘤', '急性心脑血管病', '意外事故', '慢性病并发症'] },
+      { below: 75,  names: ['恶性肿瘤', '急性心脑血管病', '慢性病并发症', '意外事故'] },
+      { below: 85,  names: ['心肺功能衰竭', '脑卒中', '恶性肿瘤', '多器官功能衰退'] },
+      { below: 999, names: ['器官衰老', '心肺功能衰竭', '老年肺炎', '多器官衰竭'] },
+    ];
+    function pickNaturalCause(ageY) {
+      let band = NATURAL_CAUSES[NATURAL_CAUSES.length - 1];
+      for (const b of NATURAL_CAUSES) if (ageY < b.below) { band = b; break; }
+      return band.names[Math.floor(Math.random() * band.names.length)];
+    }
 
     const DISEASE_NAMES = {
       mild: ['重感冒', '急性肠胃炎', '阑尾炎', '骨折', '肺炎'],
@@ -488,6 +566,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
       } else if (type === 'fatal') {
         el.style.background = 'radial-gradient(circle at center, rgba(220,38,38,0.26) 0%, rgba(127,29,29,0.14) 50%, rgba(239,68,68,0.55) 100%)';
         cosmos.shake = 18;
+      } else if (type === 'natural') {
+        el.style.background = 'radial-gradient(circle at center, rgba(226,232,240,0.10) 0%, rgba(148,163,184,0.10) 55%, rgba(226,232,240,0.26) 100%)';
       } else if (type === 'unlucky') {
         el.style.background = 'radial-gradient(circle at center, rgba(239,68,68,0.16) 0%, rgba(185,28,28,0.08) 55%, rgba(239,68,68,0.40) 100%)';
         cosmos.shake = 10;
@@ -586,7 +666,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const fy = cy + (f.y / f.z) * fov;
         const r = Math.max(6, (1 - f.z) * 105);
         const a = Math.min(0.95, Math.sin((1 - f.z) * Math.PI) * 1.1);
-        const rgb = f.type === 'lucky_hit' ? '34,197,94' : ((f.type === 'unlucky' || f.type === 'fatal') ? '239,68,68' : '245,158,11');
+        const rgb = f.type === 'lucky_hit' ? '34,197,94' : ((f.type === 'unlucky' || f.type === 'fatal') ? '239,68,68' : (f.type === 'natural' ? '226,232,240' : '245,158,11'));
         const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, r * 1.5);
         g.addColorStop(0, `rgba(255,255,255,${a * 0.9})`);
         g.addColorStop(0.28, `rgba(${rgb},${a * 0.85})`);
@@ -631,7 +711,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
           unluckyHits: 0,   // 疾病次数（含绝症）
           medicalSpent: 0,  // 累计医疗支出
           diseaseLog: {},   // 病名 -> 最近一次发病月份（阑尾炎等一生一次、其余 24 个月冷却）
-          fatalHit: false,  // 是否患绝症
+          fatalHit: false,  // 是否患绝症（红球绝症）
+          deathKind: null,  // 'disease' 绝症 | 'natural' 寿数到了自然离世 | null 在世
           alive: true,
           deathCause: null,
           deathMonth: null,
@@ -657,7 +738,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           ageText: fmtAge(0),
           type: 'calm',
           title: '24 岁 · 走出校门',
-          detail: `你带着 ${fmtCap(INITIAL_CAPITAL)} 积蓄和才能系数 T=${agents[0].talent.toFixed(2)} 入职，起薪 ${fmtCap(calcMonthlyIncome(0, agents[0].talent))}/月；每月家庭开支 ${fmtCap(calcMonthlyExpense(0))}，净存 ${fmtSigned(calcMonthlyIncome(0, agents[0].talent) - calcMonthlyExpense(0))}。60 岁前每月都可能遇绿球（机遇），红球则是疾病；60 岁退休后绿球不再出现，改为按月领养老金约 ${fmtCap(calcMonthlyIncome((RETIRE_AGE - START_AGE) * 12, agents[0].talent))}/月。点击下方「单步 +1 月」或开启加速开始前进。`,
+          detail: `你带着 ${fmtCap(INITIAL_CAPITAL)} 积蓄和才能系数 T=${agents[0].talent.toFixed(2)} 入职，起薪 ${fmtCap(calcMonthlyIncome(0, agents[0].talent))}/月；每月家庭开支 ${fmtCap(calcMonthlyExpense(0))}，净存 ${fmtSigned(calcMonthlyIncome(0, agents[0].talent) - calcMonthlyExpense(0))}。60 岁前每月可能遇绿球（机遇），红球是疾病，但寿数按中国城市人口生命表走（100 岁上限、平均约 81 岁）；60 岁退休后绿球不再出现，改为按月领养老金约 ${fmtCap(calcMonthlyIncome((RETIRE_AGE - START_AGE) * 12, agents[0].talent))}/月。点击下方「单步 +1 月」或开启加速开始前进。`,
           salary: 0,
           expense: 0,
           net: 0,
@@ -755,6 +836,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           if (rule.fatal) {
             a.alive = false;
             a.fatalHit = true;
+            a.deathKind = 'disease';
             a.deathCause = dxName;
             a.deathMonth = state.month + 1;
             if (i === 0) {
@@ -781,6 +863,25 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 : `查出${dxName}（${rule.name}），医疗费自付 ${fmtCap(paid)}，资产从 ${fmtCap(prev)} 降至 ${fmtCap(a.capital)}。`);
               hitImportant = true;
             }
+          }
+        }
+
+        // 自然死亡：按中国城市人口生命表逐月独立抽样（与绿球/疾病相互独立；100 岁封顶）
+        // 寿数到了就自然离世，遗产保留为终盘净值；绝症当月已离世的不会重复判自然死亡
+        if (a.alive && Math.random() < monthlyNaturalMortality(ageY)) {
+          const cause = pickNaturalCause(ageY);
+          const natAge = Math.floor(START_AGE + (state.month + 1) / 12);
+          a.alive = false;
+          a.deathKind = 'natural';
+          a.deathCause = cause;
+          a.deathMonth = state.month + 1;
+          if (i === 0) {
+            eventType = 'natural';
+            eventTitle = hitImportant
+              ? `${stripBang(eventTitle)}，同月离世`
+              : `自然离世 · ${cause}`;
+            eventDetailParts.push(`因「${cause}」离世，生命停在 ${fmtAge(state.month + 1)}（享年 ${natAge} 岁），资产 ${fmtCap(a.capital)} 作为遗产保留。`);
+            hitImportant = true;
           }
         }
       }
@@ -920,6 +1021,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const pa = state.agents[0];
       const stats = getWorldStats();
       const prevBest = state.records.length ? state.records[0].capital : -Infinity;
+      const deathAge = pa.alive ? END_AGE : Math.floor(START_AGE + pa.deathMonth / 12);
+      const ending = pa.alive
+        ? '寿终100岁'
+        : (pa.deathKind === 'natural'
+          ? `${deathAge >= 60 ? '寿终' : '早逝'}${deathAge}岁`
+          : `病逝${deathAge}岁`);
       const rec = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         ts: Date.now(),
@@ -932,8 +1039,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
         unluckyHits: pa.unluckyHits,
         medicalSpent: pa.medicalSpent,
         diedEarly: !pa.alive,
+        deathKind: pa.deathKind || null,
         deathCause: pa.deathCause || null,
-        ending: pa.alive ? '寿终100岁' : `病逝${Math.floor(START_AGE + pa.deathMonth / 12)}岁`,
+        ending,
       };
       state.lastRunId = rec.id;
       state.isNewRecord = rec.capital > prevBest;
@@ -947,10 +1055,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const cfg = state.worldConfig;
       const t = state.agents[0].talent;
       const results = [];
+      const lifespans = [];
       let diedEarly = 0;
       for (let r = 0; r < runs; r++) {
         let cap = INITIAL_CAPITAL;
         let dead = false;
+        let life = END_AGE;
         for (let m = 0; m < TOTAL_MONTHS; m++) {
           const ageY = ageYears(m);
           cap = Math.max(0, cap + calcMonthlyIncome(m, t) - calcMonthlyExpense(m));
@@ -961,14 +1071,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
           if (Math.random() < band.pMonth) {
             const sev = pickSeverity(band);
             const rule = DISEASE_SEVERITY[sev];
-            if (rule.fatal) { dead = true; break; }
+            if (rule.fatal) { dead = true; life = ageY; break; }
             cap = Math.max(0, cap - Math.min(rollMedicalCost(rule), cap));
           }
+          // 自然死亡：按中国城市人口生命表逐月抽样（100 岁封顶）
+          if (Math.random() < monthlyNaturalMortality(ageY)) { dead = true; life = ageY; break; }
         }
         if (dead) diedEarly++;
         results.push(cap);
+        lifespans.push(life);
       }
       results.sort((a, b) => a - b);
+      const sortedLife = [...lifespans].sort((a, b) => a - b);
       const pCap = state.agents[0].capital;
       const beat = results.filter(v => v < pCap).length;
       return {
@@ -978,6 +1092,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
         p90: results[Math.floor(runs * 0.9)],
         beatPct: (beat / runs) * 100,
         deathRate: (diedEarly / runs) * 100,
+        meanAge: lifespans.reduce((sum, v) => sum + v, 0) / runs,
+        medianAge: sortedLife[Math.floor(runs * 0.5)],
       };
     }
 
@@ -1160,7 +1276,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
             <span class="text-xs font-medium tracking-wider text-slate-300 uppercase">TALENT VS LUCK · 百年月度纯概率</span>
           </div>
-          <div class="text-xs text-slate-400">1 步 = 1 个月 · 共 ${TOTAL_MONTHS} 个月（24 → 100 岁）</div>
+          <div class="text-xs text-slate-400">1 步 = 1 个月 · 上限 ${TOTAL_MONTHS} 个月（24 → 100 岁）</div>
         `;
         return;
       }
@@ -1216,7 +1332,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const curExpStage = getExpenseStage(ageYears(state.month));
 
       const evRows = state.eventsLog.slice(0, 12).map(ev => {
-        const dot = ev.type === 'lucky_hit' ? 'bg-emerald-400' : (ev.type === 'fatal' ? 'bg-rose-600' : (ev.type === 'unlucky' ? 'bg-rose-400' : 'bg-amber-400'));
+        const dot = ev.type === 'lucky_hit' ? 'bg-emerald-400' : (ev.type === 'fatal' ? 'bg-rose-600' : (ev.type === 'natural' ? 'bg-slate-200' : (ev.type === 'unlucky' ? 'bg-rose-400' : 'bg-amber-400')));
         return `
           <div class="py-1.5 border-t border-slate-700/50 text-xs flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
@@ -1379,6 +1495,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
               </div>
             </div>` : '';
 
+        const lifeSurv = naturalSurvivalSeries();
+        const lifeRows = [24, 40, 50, 60, 70, 80, 90, 100].map(a => `
+          <tr class="border-t border-slate-700/40">
+            <td class="py-1 pr-3 text-slate-200">${a} 岁${a === 100 ? '（上限）' : ''}</td>
+            <td class="py-1 pr-3 text-right font-mono text-sky-300">${(annualNaturalMortality(a) * 100).toFixed(2)}%</td>
+            <td class="py-1 text-right font-mono">${(lifeSurv[a] * 100).toFixed(1)}%</td>
+          </tr>`).join('');
+
         const expenseRows = EXPENSE_STAGES.map(st => `
           <tr class="border-t border-slate-700/40">
             <td class="py-1 pr-3 text-slate-200">${st.name}</td>
@@ -1402,11 +1526,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <div class="text-center space-y-2">
               <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">百年星海 · 纯概率人生模拟</h1>
               <p class="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto leading-relaxed">
-                <span class="text-sky-300 font-semibold">24 岁</span>大学毕业踏入社会，一步就是 <span class="text-sky-300 font-semibold">1 个月</span>，走到 <span class="text-amber-300 font-semibold">100 岁（${TOTAL_MONTHS} 个月）</span>。
+                <span class="text-sky-300 font-semibold">24 岁</span>大学毕业踏入社会，一步 <span class="text-sky-300 font-semibold">1 个月</span>；<span class="text-amber-300 font-semibold">100 岁是寿命上限</span>，实际能走多远按<span class="text-slate-100">中国城市人口生命表</span>逐月抽签：平均终老约 81 岁、中位约 83 岁，约 3% 的人能走到 100 岁。
                 全程按<span class="text-slate-100 font-semibold">人民币</span>计价：带着 <span class="text-slate-100">${fmtCap(INITIAL_CAPITAL)}</span> 积蓄出发，起薪 <span class="text-slate-100">¥10,000/月</span>，随经验逐年上涨（60 岁前约 ¥2.8 万/月）；
                 每月先扣<span class="text-amber-300">家庭开支</span>（单身 ¥5,500 → 成家 ¥8,500 → 养家高峰 ¥12,500 → 空巢 ¥9,500 → 退休 ¥7,000 → 高龄照护 ¥8,500），剩下的才是净存，不是所有收入都能存下来。
                 60 岁退休后领养老金（约退休前月薪的 40%，基准 ¥1.12 万/月），并且<span class="text-emerald-400">不再有绿球机遇</span>。
-                绿球（翻倍机遇，仅 60 岁前）与<span class="text-rose-400">红球（疾病）</span>都按月纯随机触发：疾病概率随年龄上升，轻/中/重症自付医疗费（轻症 ¥0.5–3 万 · 中症 ¥6–30 万 · 重症 ¥30–150 万，积蓄不足则花光积蓄），小概率确诊绝症直接离世。
+                绿球（翻倍机遇，仅 60 岁前）、<span class="text-rose-400">红球（疾病）</span>与<span class="text-slate-100">自然死亡</span>都按月纯随机触发：疾病概率随年龄上升（轻/中/重症自付医疗费 ¥0.5–150 万，小概率确诊绝症直接离世）；寿命耗尽则自然告别，遗产保留。
               </p>
             </div>
             <div class="space-y-2">
@@ -1436,6 +1560,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
                   </table>
                 </div>
                 <div><span class="text-emerald-300 font-medium">绿球机遇（仅 24–60 岁）</span>：每月概率 经典 1.0% / 风口 1.5% / 慢行星 0.6%；撞见后以你的天赋 T 为概率抓住，资产 ×2.0 / ×2.15 / ×1.85。60 岁退休后绿球不再出现。</div>
+                <div><span class="text-slate-100 font-medium">寿命与自然死亡（中国城市人口生命表）</span>：<span class="text-slate-100">100 岁是上限</span>，不是固定寿数。全因年死亡率取七普（2020）分年龄死亡率锚点（20 岁 0.31‰ · 40 岁 1.00‰ · 60 岁 6.21‰ · 80 岁 50.61‰ · 90 岁 143.9‰ · 100 岁 237.43‰），锚点间对数线性插值后按月折算；红球「绝症」是其中已占用的部分，其余作为自然死亡逐月抽样（1 −(1−绝症)(1−自然) 恰好还原生命表），寿数到了便自然离世、资产作为遗产保留。按此口径 24 岁起平均终老约 81 岁、中位约 83 岁、约 3.0% 能走到 100 岁。</div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-xs tabular-nums whitespace-nowrap">
+                    <thead class="text-slate-400">
+                      <tr>
+                        <th class="text-left font-medium py-1 pr-3">年龄</th>
+                        <th class="text-right font-medium py-1 pr-3">当年全因死亡率（生命表，年）</th>
+                        <th class="text-right font-medium py-1">从 24 岁活到此岁</th>
+                      </tr>
+                    </thead>
+                    <tbody>${lifeRows}</tbody>
+                  </table>
+                </div>
                 <div class="overflow-x-auto">
                   <table class="w-full text-xs tabular-nums whitespace-nowrap">
                     <thead class="text-slate-400">
@@ -1473,11 +1610,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const borderCls = ev.type === 'lucky_hit' ? 'border-emerald-400/60 shadow-emerald-500/20'
           : (ev.type === 'fatal' ? 'border-rose-500/90 shadow-rose-500/30'
           : (ev.type === 'unlucky' ? 'border-rose-400/60 shadow-rose-500/20'
-          : (ev.type === 'lucky_miss' ? 'border-amber-400/60 shadow-amber-500/20' : 'border-slate-700/60')));
+          : (ev.type === 'natural' ? 'border-slate-300/70 shadow-slate-400/20'
+          : (ev.type === 'lucky_miss' ? 'border-amber-400/60 shadow-amber-500/20' : 'border-slate-700/60'))));
         const badgeCls = ev.type === 'lucky_hit' ? 'bg-emerald-500/20 text-emerald-300'
           : (ev.type === 'fatal' ? 'bg-rose-500/30 text-rose-100'
           : (ev.type === 'unlucky' ? 'bg-rose-500/20 text-rose-300'
-          : (ev.type === 'lucky_miss' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300')));
+          : (ev.type === 'natural' ? 'bg-slate-300/25 text-slate-100'
+          : (ev.type === 'lucky_miss' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300'))));
         const rankTxt = ev.rankDelta > 0 ? `▲${ev.rankDelta}` : (ev.rankDelta < 0 ? `▼${Math.abs(ev.rankDelta)}` : '—');
         const rankCls = ev.rankDelta > 0 ? 'text-emerald-400' : (ev.rankDelta < 0 ? 'text-rose-400' : 'text-slate-400');
 
@@ -1511,25 +1650,29 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const survivors = state.agents.filter(a => a.alive).length;
         const deathAgeY = pa.alive ? END_AGE : START_AGE + pa.deathMonth / 12;
 
-        let title = '穿越百年的普通旅人';
+        const naturalDeath = !pa.alive && pa.deathKind === 'natural';
+        const headCls = pa.alive ? 'text-sky-300' : (naturalDeath ? 'text-slate-300' : 'text-rose-300');
+        let title = '跨过百岁的长寿者';
         if (!pa.alive) {
           if (deathAgeY < 50) title = '英年早逝的旅人';
-          else if (deathAgeY < 75) title = '中途病退的旅人';
-          else title = '抱病谢幕的长者';
+          else if (deathAgeY < 75) title = naturalDeath ? '中途谢幕的旅人' : '中途病退的旅人';
+          else title = naturalDeath ? '寿终正寝的长者' : '抱病谢幕的长者';
         } else if (stats.percentile >= 95) title = '站上银河巅峰的幸运者';
         else if (pa.talent >= 0.72 && stats.percentile < 50) title = '被运气拖慢的高天赋者';
         else if (pa.unluckyHits >= 6 && stats.percentile >= 40) title = '与疾病缠斗一生的幸存者';
 
         const endLine = pa.alive
           ? '活到了 100 岁，寿终正寝。'
-          : `生命停在 <span class="font-mono text-rose-300">${fmtAge(pa.deathMonth)}</span>，因「${pa.deathCause}」医治无效离世（享年 ${Math.floor(deathAgeY)} 岁）。`;
+          : (naturalDeath
+            ? `生命停在 <span class="font-mono text-slate-200">${fmtAge(pa.deathMonth)}</span>，因「${pa.deathCause}」自然离世（享年 ${Math.floor(deathAgeY)} 岁）。`
+            : `生命停在 <span class="font-mono text-rose-300">${fmtAge(pa.deathMonth)}</span>，因「${pa.deathCause}」医治无效离世（享年 ${Math.floor(deathAgeY)} 岁）。`);
 
         root.innerHTML = `
           <div class="w-full max-w-5xl space-y-4 anim-fade-up">
             <div class="space-glass-strong rounded-2xl p-5 sm:p-6 space-y-3">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div class="text-xs ${pa.alive ? 'text-sky-300' : 'text-rose-300'} font-medium">${pa.alive ? `100 岁星海终点 · ${TOTAL_MONTHS} 个月完整复盘` : `生命停在 ${fmtAge(pa.deathMonth)} · 已走完 ${TOTAL_MONTHS} 个月中的 ${pa.deathMonth} 个月`}</div>
+                  <div class="text-xs ${headCls} font-medium">${pa.alive ? `100 岁星海终点 · ${TOTAL_MONTHS} 个月完整复盘` : `生命停在 ${fmtAge(pa.deathMonth)} · 已走完 ${TOTAL_MONTHS} 个月中的 ${pa.deathMonth} 个月`}</div>
                   <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">${title}</h2>
                 </div>
                 <div class="text-right">
@@ -1588,7 +1731,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     <div class="font-mono font-semibold tabular-nums">${fmtCap(ps.p90)}</div>
                   </div>
                 </div>
-                <div class="text-[11px] text-slate-500 text-center tabular-nums">200 个平行宇宙里 ${ps.deathRate.toFixed(0)}% 没活到 100 岁（绝症提前收场）</div>
+                <div class="text-[11px] text-slate-500 text-center tabular-nums">200 个平行宇宙平均活到 ${ps.meanAge.toFixed(1)} 岁（中位 ${ps.medianAge.toFixed(0)} 岁）· ${ps.deathRate.toFixed(0)}% 没活到 100 岁</div>
               </div>
             </div>
           </div>
