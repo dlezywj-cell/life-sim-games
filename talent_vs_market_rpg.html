@@ -2950,7 +2950,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 class="px-8 py-3 rounded-full bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 font-semibold text-sm hover:brightness-110 transition cursor-pointer shadow-lg shadow-sky-500/30">
                 进入市场，从 24 岁启程 →
               </button>
-              <div class="text-[11px] text-slate-500 text-center">快捷键：空格 暂停 / 单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · 点屏幕 暂停/继续 · Esc 收起面板</div>
+              <div class="text-[11px] text-slate-500 text-center">快捷键：空格 暂停 / 单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · 点K线区 暂停/继续 · Esc 收起面板</div>
             </div>
           </div>
         `;
@@ -3173,7 +3173,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
               遇市场异动/疾病暂停
             </label>
           </div>
-          <div class="text-[11px] text-slate-500 text-center hidden sm:block">空格 暂停/单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · 点屏幕 暂停/继续 · Esc 收起面板</div>
+          <div class="text-[11px] text-slate-500 text-center hidden sm:block">空格 暂停/单步 · → 单步 +1 月 · 1–4 调速 · P 续播或暂停 · 点K线区 暂停/继续 · Esc 收起面板</div>
         </div>
       `;
     }
@@ -3285,20 +3285,36 @@ Check your Browserslist config to be sure that your targets are set up correctly
       }
     });
 
-    // 点击屏幕（空白处，非按钮/输入控件/面板）：暂停 ↔ 继续（再点一次按上次档位继续）
+    // 点击屏幕暂停 ↔ 继续（再点一次按上次档位继续）：仅「方框上方 K 线区域」有效，方框卡片/驾驶栏/面板/底部等其他部分无效
     // 用 pointerup / touchend 直接判定「抬起即切换」，不依赖 click：
     // iOS Safari 点非按钮元素（div/文字）常不派发 click，只靠 click 会点屏幕没反应
     const TAP_UI_SEL = 'button, a, input, label, select, textarea, [role="button"], [onclick], #scoreboard-drawer, #market-drawer';
     let tapStart = null;
     const tapIsUI = (t) => !!(t && t.closest && t.closest(TAP_UI_SEL));
+    // 有效点击区域：方框（舞台卡片）上方的 K 线区域 = 顶栏下沿 → 舞台卡片上沿之间（与 drawKline 同一套 DOM 实测口径）。
+    // 方框卡片本身、驾驶栏、底部等其余区域一律不响应。
+    const tapZoneOK = (x, y) => {
+      const tb = document.getElementById('top-bar'), st = document.getElementById('stage-root');
+      const tbR = tb ? tb.getBoundingClientRect() : null;
+      const top = tbR && tbR.height > 0 ? tbR.bottom : 0;
+      let boxTop = Infinity;
+      if (st) {
+        for (const c of st.children) {
+          const r = c.getBoundingClientRect();
+          if (r.height > 16 && r.width > 0 && r.top > top) boxTop = Math.min(boxTop, r.top);
+        }
+      }
+      return isFinite(boxTop) && y >= top && y <= boxTop - 2 && x >= 0 && x <= window.innerWidth;
+    };
     const tapDownAt = (x, y, t) => { tapStart = tapIsUI(t) ? null : { x, y }; };
     const tapEndAt = (x, y, t) => {
       const d = tapStart; tapStart = null;
       if (!d || tapIsUI(t)) return;
       if (Math.abs(x - d.x) > 24 || Math.abs(y - d.y) > 24) return; // 手指抖动 / 拖动不算点击
       if (state.screen !== 'playing') return;
-      if (state.speedId > 0) setSpeed(0);            // 运行中：点屏幕暂停
-      else setSpeed(state.lastSpeedId || 1);         // 已暂停：再点屏幕按上次档位继续
+      if (!tapZoneOK(x, y)) return;                  // 只在方框上方 K 线区域响应，其他部分无效
+      if (state.speedId > 0) setSpeed(0);            // 运行中：点 K 线区暂停
+      else setSpeed(state.lastSpeedId || 1);         // 已暂停：再点 K 线区按上次档位继续
     };
     if (window.PointerEvent) {
       window.addEventListener('pointerdown', (e) => { if (e.isPrimary !== false) tapDownAt(e.clientX, e.clientY, e.target); }, true);
