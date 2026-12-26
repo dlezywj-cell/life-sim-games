@@ -101,6 +101,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
       overflow-x: hidden;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    /* K 线周期切换胶囊（不依赖运行时生成的工具类，避免样式滞后） */
+    .kl-btn { padding: 4px 6px; border-radius: 9999px; font-size: 10px; line-height: 1; color: #cbd5e1; background: transparent; border: 0; cursor: pointer; font-family: inherit; transition: color .15s, background .15s; }
+    .kl-btn:hover { color: #fff; background: rgba(51,65,85,0.7); }
+    .kl-btn.on, .kl-btn.on:hover { background: #38bdf8; color: #082033; font-weight: 600; }
     .space-glass {
       background: rgba(8, 14, 30, 0.72);
       backdrop-filter: blur(14px);
@@ -273,6 +277,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
   <!-- Event FX (main-stage rings / badge / toast) -->
   <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+  <!-- K 线周期切换：日K / 周K / 月K / 年K（仅主界面显示，悬浮在 K 线区右上角，不占布局） -->
+  <div id="kline-ctl" class="fixed z-30 hidden items-center"></div>
 
   <!-- Foreground UI Shell -->
   <div class="relative z-20 min-h-screen flex flex-col justify-between p-3 sm:p-5">
@@ -691,6 +698,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       selectedPreset: 'normal',
       selectedWorld: 'balanced',
       selectedAlloc: 60,          // 开局选择的目标股票仓位（%）
+      klinePeriod: 'M',           // 太空背景 K 线周期：'D' 日K / 'W' 周K / 'M' 月K / 'Y' 年K
       worldConfig: WORLD_PRESETS.balanced,
       month: 0,
       speedId: 0,
@@ -1987,13 +1995,26 @@ Check your Browserslist config to be sure that your targets are set up correctly
       ctx.beginPath(); ctx.arc(xAt(last.month), yAt(last.playerCap), 3.2, 0, Math.PI * 2); ctx.fill();
     }
 
-    // ===== 太空背景半透明 K 线（沪深300 月 K）=====
+    // ===== 太空背景半透明 K 线（沪深300，可切 日K / 周K / 月K / 年K）=====
     // 以很低的透明度铺在星海（cosmos 画布）与卡片之间：不打开「大盘」也能一眼看清指数走势，
     // 同时不抢星际迷航背景氛围（canvas pointer-events:none；只在 playing 屏显示，setup/结算自动隐藏）。
+    // 周期切换（右上角小胶囊，默认月K）：月K = 4 周合成，全部人生历史铺满全宽；年K = 每 12 个月合成 1 根，同铺满；
+    // 周K = 最近 156 周；日K = 最近 120 个交易日——每周收盘是引擎真实数据，周K/日K 的影线与日线由
+    // 「4 个周收盘 + 当月 o/h/l/c」确定性插值生成（固定种子，同一根日 K 每次重绘完全一致；仅用于展示，
+    // 不进入任何净值/收益/结算口径）。
     const KL = { canvas: null, ctx: null, w: 0, h: 0, dpr: 0 };
     const KL_UP = '248,113,113';   // 红涨（A 股习惯）
     const KL_DOWN = '52,211,153';  // 绿跌
-    // 由每周收盘指数（state.indexWeeks，4 周 = 1 月）合成月度 K 线 {o,h,l,c,m}；
+    const KL_PERIODS = [
+      { id: 'D', name: '日K线', unit: '交易日', win: 120, ctl: '日K' },
+      { id: 'W', name: '周K线', unit: '周', win: 156, ctl: '周K' },
+      { id: 'M', name: '月K线', unit: '月', win: Infinity, ctl: '月K' },
+      { id: 'Y', name: '年K线', unit: '年', win: Infinity, ctl: '年K' },
+    ];
+    const KL_DAYS_PER_WEEK = 5;                                   // 每周 5 个交易日
+    const KL_DAYS_PER_MONTH = WEEKS_PER_MONTH * KL_DAYS_PER_WEEK; // 每月 4 周 = 20 根日 K
+
+    // 由每周收盘指数合成月度 K 线 {o,h,l,c,m}；
     // 没有周度记录的月份用月末收盘（state.indexHistory）兜底（无影线实体）。
     function klineMonthlyBars() {
       const out = [];
@@ -2020,6 +2041,149 @@ Check your Browserslist config to be sure that your targets are set up correctly
       return out;
     }
 
+    // 每个自然月的 4 个周收盘（第 m 月第 j 周 = 下标 m*4+j；无周度记录的月份用月开盘→月末收盘线性摊 4 周兜底）
+    function klWeekCloses() {
+      const weeks = state.indexWeeks || [];
+      const hist = state.indexHistory || [];
+      const months = Math.max(Math.max(0, hist.length - 1), Math.max(0, Math.ceil(weeks.length / WEEKS_PER_MONTH)));
+      const out = [];
+      let prevClose = hist[0] || 1000;
+      for (let m = 0; m < months; m++) {
+        const mOpen = prevClose;
+        const mClose = (m + 1 < hist.length) ? hist[m + 1] : null;
+        for (let j = 0; j < WEEKS_PER_MONTH; j++) {
+          const idx = m * WEEKS_PER_MONTH + j;
+          let v;
+          if (idx < weeks.length) v = weeks[idx];
+          else if (mClose !== null) v = mOpen + (mClose - mOpen) * ((j + 1) / WEEKS_PER_MONTH);
+          else break; // 未走完的月份只到已发生的周
+          out.push(v);
+          prevClose = v;
+        }
+      }
+      return out;
+    }
+
+    // 确定性伪随机 [0,1)：日 K 插值固定种子（同一根日 K 每次重绘结果完全一致）
+    function klRnd(seed) {
+      const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    }
+
+    // 日 K：把每个月 K 与它的 4 个周收盘拆成 20 个交易日（每周 5 日，周五收盘 = 当周真实周收盘；
+    // 周内用两端收拢的布朗桥噪声，日影线按当周波幅定），只生成 fromM 月及之后
+    function klineDailyBars(fromM = 0) {
+      const mb = klineMonthlyBars();
+      const wk = klWeekCloses();
+      const out = [];
+      for (let mi = fromM; mi < mb.length; mi++) {
+        const b = mb[mi];
+        const m = b.m;
+        const base = m * WEEKS_PER_MONTH;
+        const avail = Math.max(0, Math.min(WEEKS_PER_MONTH, wk.length - base));
+        if (!avail) continue;
+        let prevClose = b.o;
+        for (let j = 0; j < avail; j++) {
+          const wc = wk[base + j];
+          const amp = Math.max(Math.abs(wc - prevClose) * 0.55, prevClose * 0.0045);
+          let dOpen = prevClose;
+          for (let d = 0; d < KL_DAYS_PER_WEEK; d++) {
+            const t = (d + 1) / KL_DAYS_PER_WEEK;
+            const seed = (base + j) * 37 + d * 5 + 1;
+            let c;
+            if (d === KL_DAYS_PER_WEEK - 1) c = wc;
+            else {
+              const lin = prevClose + (wc - prevClose) * t;
+              const noise = (klRnd(seed) - 0.5) * 2;
+              c = lin + Math.sin(Math.PI * t) * noise * amp;
+            }
+            const body = Math.abs(c - dOpen);
+            const wUp = klRnd(seed + 11) * (amp * 0.55 + body * 0.15);
+            const wDn = klRnd(seed + 17) * (amp * 0.55 + body * 0.15);
+            const h = Math.max(dOpen, c) + wUp;
+            const l = Math.max(0.01, Math.min(dOpen, c) - wDn);
+            out.push({ o: dOpen, h, l, c, m, em: m + 1, partial: false });
+            dOpen = c;
+          }
+          prevClose = wc;
+        }
+      }
+      return out;
+    }
+
+    // 周 K：5 个交易日合成 1 根周 K（开 = 周初开盘，收 = 周五收盘 = 真实周收盘，高低 = 当周日内极值）
+    function klineWeeklyBars(daily, baseMonth) {
+      const out = [];
+      for (let i = 0; i < daily.length; i += KL_DAYS_PER_WEEK) {
+        const grp = daily.slice(i, i + KL_DAYS_PER_WEEK);
+        if (!grp.length) break;
+        let hi = grp[0].h, lo = grp[0].l;
+        for (const g of grp) { if (g.h > hi) hi = g.h; if (g.l < lo) lo = g.l; }
+        const w = baseMonth * WEEKS_PER_MONTH + out.length;
+        const m = Math.floor(w / WEEKS_PER_MONTH);
+        out.push({ o: grp[0].o, h: hi, l: lo, c: grp[grp.length - 1].c, m, em: m + 1, partial: false });
+      }
+      return out;
+    }
+
+    // 年 K：每 12 个月合成 1 根（开 = 当年第一月开盘，收 = 当年最后一月收盘，高低 = 全年极值；未走完的一年更淡）
+    function klineYearlyBars() {
+      const mb = klineMonthlyBars();
+      const out = [];
+      for (let i = 0; i < mb.length; i += 12) {
+        const grp = mb.slice(i, i + 12);
+        let hi = -Infinity, lo = Infinity;
+        for (const g of grp) { if (g.h > hi) hi = g.h; if (g.l < lo) lo = g.l; }
+        const last = grp[grp.length - 1];
+        out.push({ o: grp[0].o, h: hi, l: lo, c: last.c, m: i / 12, em: last.m + 1, partial: grp.length < 12 || !!last.partial });
+      }
+      return out;
+    }
+
+    // 当前周期 → 画布数据：{ p(周期定义), all(含窗口前置缓冲，供均线用), start(窗口起点), view(实际画出的根) }
+    function klineView() {
+      const p = KL_PERIODS.find(x => x.id === (state.klinePeriod || 'M')) || KL_PERIODS[2];
+      let all;
+      if (p.id === 'Y') {
+        all = klineYearlyBars();
+      } else if (p.id === 'W') {
+        const mb = klineMonthlyBars();
+        const needM = Math.ceil(p.win / WEEKS_PER_MONTH) + 3; // 多备 3 个月（12 周）给 12 周均线
+        const fromM = Math.max(0, mb.length - needM);
+        all = klineWeeklyBars(klineDailyBars(fromM), fromM);
+      } else if (p.id === 'D') {
+        const mb = klineMonthlyBars();
+        const needM = Math.ceil(p.win / KL_DAYS_PER_MONTH) + 2; // 多备 2 个月（40 日）给 20 日均线
+        const fromM = Math.max(0, mb.length - needM);
+        all = klineDailyBars(fromM);
+      } else {
+        all = klineMonthlyBars().map(b => ({ ...b, em: b.m + 1 }));
+      }
+      const start = Math.max(0, all.length - p.win);
+      return { p, all, start, view: all.slice(start) };
+    }
+
+    // K 线周期切换胶囊（日K / 周K / 月K / 年K）：悬浮在 K 线区右上角、顶栏下方；
+    // 独立 fixed 元素，不占舞台布局、不影响点击暂停区（#kline-ctl 已列入 TAP_UI_SEL，点它不会触发暂停）
+    function renderKlineCtl() {
+      const el = document.getElementById('kline-ctl');
+      if (!el) return;
+      if (state.screen !== 'playing') {
+        el.className = 'fixed z-30 hidden items-center';
+        if (el.innerHTML) el.innerHTML = '';
+        return;
+      }
+      const cur = state.klinePeriod || 'M';
+      const tb = document.getElementById('top-bar');
+      const tbR = tb ? tb.getBoundingClientRect() : null;
+      el.className = 'fixed z-30 flex items-center';
+      el.style.top = `${Math.round((tbR && tbR.height > 0 ? tbR.bottom : 56) + 10)}px`;
+      el.style.right = `${window.innerWidth < 640 ? 12 : 24}px`;
+      const btns = KL_PERIODS.map(x => `<button onclick="GameUI.setKlinePeriod('${x.id}')" class="kl-btn${cur === x.id ? ' on' : ''}">${x.ctl}</button>`).join('');
+      const html = `<div class="space-glass rounded-full p-0.5 flex items-center gap-0.5 text-[10px] leading-none tabular-nums" title="切换太空背景 K 线周期：日K / 周K / 月K / 年K（月K、年K 铺满全部人生；日K 近 120 交易日、周K 近 156 周；日线由周收盘与月K 确定性插值，仅作展示）">${btns}</div>`;
+      if (el.innerHTML !== html) el.innerHTML = html;
+    }
+
     function drawKline() {
       if (!KL.canvas) {
         KL.canvas = document.getElementById('kline-canvas');
@@ -2041,8 +2205,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const bars = klineMonthlyBars();
-      if (!bars.length) return;
+      const kv = klineView();
+      const bars = kv.all, view = kv.view, n = view.length;
+      if (!n) return;
 
       // 绘图区：顶栏下沿 → 「方框」（舞台卡片）上方（按真实 DOM 位置实测，窄屏顶栏/底栏折行也不被遮挡）；
       // 方框上方够高时整幅画在方框上面，K 线不被卡片盖住；若大卡片占满舞台则退回原区域
@@ -2073,10 +2238,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
       }
       const cw = x1 - x0, ch = Math.max(60, y1 - y0);
 
-      // 显示从入场至今的全部月 K（人生所有 K 线，不截取窗口、不靠右留白）：n 根均分整个宽度左→右铺满；
-      // 根数少时蜡烛更宽更清楚，年份多了自动压细（最细 1px）继续排满全宽
-      const view = bars;
-      const n = view.length;
+      // 画出的 n 根 K 线均分整个宽度左→右铺满（月K/年K = 全部人生；日K/周K = 最近窗口）：
+      // 根数少时蜡烛更宽更清楚，多了自动压细（最细 1px）
       let hi = -Infinity, lo = Infinity;
       for (const b of view) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
       if (!(hi > lo)) { hi = lo * 1.02 + 1; lo = Math.max(0, lo * 0.98); }
@@ -2102,36 +2265,49 @@ Check your Browserslist config to be sure that your targets are set up correctly
         }
       }
 
-      // 年龄刻度：按可读间距选 1/2/4/5/10/20 年标年份（人生全程 24→100 岁铺满横轴）；
-      // 60 岁退休线始终琥珀色，并自动让相邻年份标签让位避免叠字
-      const yearPx = slot * 12;
+      // 年龄刻度：按可读间距选 1/2/4/5/10/20 年标年份；60 岁退休线始终琥珀色，并自动让相邻年份标签让位避免叠字
+      // 第 yr 年年初对应的年末 K 线 = em === yr*12 的最后一根（月K 一根、年K 一根、周K/日K 为当月末那根）
+      const lastEm = view[n - 1].em;
+      const firstBar = view[0];
+      const monthsInView = Math.max(1, lastEm - (kv.p.id === 'Y' ? firstBar.m * 12 : firstBar.m));
+      const yearPx = (cw * 12) / monthsInView;
       const ageSteps = [1, 2, 4, 5, 10, 20];
       let yearStep = ageSteps[ageSteps.length - 1];
       for (const st of ageSteps) { if (yearPx * st >= 42) { yearStep = st; break; } }
-      const totalYears = Math.floor(n / 12);
+      const totalYears = Math.floor(lastEm / 12);
       const retireYear = RETIRE_AGE - START_AGE;
+      const idxOfYear = yr => { for (let i = n - 1; i >= 0; i--) { if (view[i].em === yr * 12) return i; } return -1; };
       const labelYears = [];
       for (let yr = yearStep; yr <= totalYears; yr += yearStep) {
+        if (idxOfYear(yr) < 0) continue;
         if (yr !== retireYear && Math.abs(yr - retireYear) * yearPx < 36) continue;
         labelYears.push(yr);
       }
-      if (retireYear <= totalYears && !labelYears.includes(retireYear)) labelYears.push(retireYear);
+      if (retireYear <= totalYears && idxOfYear(retireYear) >= 0 && !labelYears.includes(retireYear)) labelYears.push(retireYear);
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
+      // 日K/周K 窗口起点年龄（先量宽，紧邻的年份刻度标签让位、不叠字）
+      const winStartTxt = (kv.p.id === 'D' || kv.p.id === 'W') ? fmtAge(view[0].m) : '';
+      const winStartW = winStartTxt ? ctx.measureText(winStartTxt).width : 0;
       for (const yr of labelYears) {
-        const i = yr * 12 - 1; // 第 yr 年最后一根月 K（月份 mm = yr*12）
-        if (i < 0 || i >= n) continue;
+        const i = idxOfYear(yr);
         const age = START_AGE + yr;
         const x = Math.round(xOf(i)) + 0.5;
         const retire = age === RETIRE_AGE;
         ctx.strokeStyle = retire ? 'rgba(251,191,36,0.13)' : 'rgba(148,163,184,0.07)';
         ctx.beginPath(); ctx.moveTo(x, y0 + 14); ctx.lineTo(x, y1); ctx.stroke();
         ctx.fillStyle = retire ? 'rgba(251,191,36,0.40)' : 'rgba(148,163,184,0.30)';
-        ctx.fillText(`${age}岁`, x, y1 - 5);
+        if (!winStartTxt || x - 16 >= x0 + winStartW + 10) ctx.fillText(`${age}岁`, x, y1 - 5);
+      }
+      // 日K / 周K 窗口：左下角补一个起点年龄，窗口里恰好没有跨年时也有年份参照
+      if (winStartTxt) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(148,163,184,0.30)';
+        ctx.fillText(winStartTxt, x0 + 1, y1 - 5);
       }
       ctx.textAlign = 'left';
 
-      // 蜡烛：红涨绿跌，压低透明度融进星海；未走完的当月（partial）更淡
+      // 蜡烛：红涨绿跌，压低透明度融进星海；未走完的当月/当年（partial）更淡
       for (let i = 0; i < n; i++) {
         const b = view[i];
         const up = b.c >= b.o;
@@ -2152,33 +2328,40 @@ Check your Browserslist config to be sure that your targets are set up correctly
         }
       }
 
-      // 6 月均线（淡白细线）：一眼看出趋势方向
+      // 均线（淡白细线）：日K 20 日、周K 12 周、月K 6 月、年K 3 年——一眼看出趋势方向
+      const maN = kv.p.id === 'D' ? 20 : (kv.p.id === 'W' ? 12 : (kv.p.id === 'Y' ? 3 : 6));
       ctx.beginPath();
       let started = false;
       const closes = bars.map(b => b.c);
-      const offset = bars.length - n;
+      const offset = kv.start;
       for (let i = 0; i < n; i++) {
         const gi = offset + i;
-        if (gi < 5) continue;
+        if (gi < maN - 1) continue;
         let sum = 0;
-        for (let j = gi - 5; j <= gi; j++) sum += closes[j];
-        const x = xOf(i), y = yOf(sum / 6);
+        for (let j = gi - maN + 1; j <= gi; j++) sum += closes[j];
+        const x = xOf(i), y = yOf(sum / maN);
         if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = 'rgba(226,232,240,0.14)';
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // 左上角说明 + 右侧最新点位（都很淡）
+      // 左上角说明 + 右侧最新点位（都很淡）；窄屏省略「沪深300 · 」前缀避免与右上角周期开关打架
+      const winTxt = kv.start === 0 ? `全部 ${n} ${kv.p.unit}（24岁至今）` : `近 ${n} ${kv.p.unit}`;
+      const capTxt = w < 480 ? `${kv.p.name} · ${winTxt}` : `沪深300 · ${kv.p.name} · ${winTxt}`;
       ctx.font = '11px sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(203,213,225,0.34)';
-      ctx.fillText(`沪深300 · 月K线 · 全部 ${n} 月（24岁至今）`, x0 + 2, y0 + 12);
+      ctx.fillText(capTxt, x0 + 2, y0 + 12);
       const lastBar = view[n - 1];
       const lastY = yOf(lastBar.c);
       ctx.textAlign = 'right';
       ctx.fillStyle = lastBar.c >= lastBar.o ? 'rgba(248,113,113,0.55)' : 'rgba(52,211,153,0.55)';
-      ctx.fillText(Math.round(lastBar.c).toLocaleString('en-US'), x1 - 2, Math.max(y0 + 24, Math.min(y1 - 18, lastY - 5)));
+      // 右上角最新点位：让开周期切换胶囊的下沿，避免与胶囊叠字
+      const ctlEl = document.getElementById('kline-ctl');
+      const ctlR = ctlEl ? ctlEl.getBoundingClientRect() : null;
+      const valMinY = Math.max(y0 + 24, ctlR && ctlR.height > 0 ? Math.round(ctlR.bottom) + 12 : 0);
+      ctx.fillText(Math.round(lastBar.c).toLocaleString('en-US'), x1 - 2, Math.max(valMinY, Math.min(y1 - 18, lastY - 5)));
       ctx.textAlign = 'left';
     }
 
@@ -2302,6 +2485,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       renderStage();
       renderCockpit();
       renderPerfStrip();
+      renderKlineCtl();
       drawKline();
     }
 
@@ -2922,7 +3106,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 </div>
                 <div><span class="text-amber-300 font-medium">主界面收益对比条（实时）</span>：事件卡下方常驻一行——「指数 累计 / 年化」对「我的账户 累计 / 年化」，每次推进后实时刷新。指数累计 = 最新点位 ÷ 1000 − 1；我的账户累计 = 账户净值 ÷ <span class="text-slate-100">累计净投入</span> − 1（累计净投入 = 本金 ${fmtCap(INITIAL_CAPITAL)} + 工资/养老金净结余 + 缺口冲销 − 医疗支出，与净值航迹的「累计净结余」线同口径，也就是累计投资盈亏 ÷ 累计净投入，只反映投资与仓位的盈亏、不含工资收入）；年化 = (1 + 累计收益率)^(12 ÷ 已走月数) − 1（复利折年，不足 1 年按已走月份外推，未走满 1 个月显示 —；累计净投入 ≤ 0 的负债期或账户见底时显示 —；涨用琥珀色、跌用橙色，与本游戏大盘面板/计分牌一致。</div>
                 <div><span class="text-amber-300 font-medium">投资账户（真实市场引擎，取代绿球）</span>：每月初，工资（养老金）净结余并入账户，并把账户总额按<span class="text-slate-100">目标仓位 p%</span> 重新拆成股票 p% 与现金 (1−p)%（自动再平衡，不计交易成本与税费）；随后 4 周行情逐周作用于股票部分，<span class="text-slate-100">本月账户涨跌 = p% × 本月指数涨跌</span>，现金部分不变。例：仓位 60%、指数单月 −10% → 账户单月 −6%。仓位随时可用底部滑块调整（0–100%，5% 一档），从下个月初生效。账户为 0 或处于负债时视为空仓（<span class="text-slate-100">负债期间不加杠杆</span>），净结余优先还债。60 岁退休后停止工资定投，账户继续随市场波动、仍可调整仓位。</div>
-                <div><span class="text-slate-100 font-medium">市场引擎（沿用「炒股人生」参数，按沪深300 2005–2025 周度特征校准）</span>：周对数收益 = 漂移 μ + 慢趋势 + 快趋势 + 特质冲击；慢趋势 AR(1) φ=0.90、σ=0.25%（半衰期约 7 周），快趋势 AR(1) φ=0.82、σ=0.35%，特质冲击为 t 分布（自由度 5、σ=2.72%，肥尾）。另加一条<span class="text-slate-100">指数硬上限</span>：任意时点起算、任意 ≥1 年（48 周）的窗口，指数年化涨幅都不超过 30%（逐周维护天花板，触顶只把当周涨幅削到上限，不会凭空下跌；下跌不设限；入场前 48 周按起点平盘虚拟计入，第一年就有 30% 的空间）。加上限后按 50 年路径蒙特卡洛复核：均衡档周波动约 2.6%、长期年化波动约 14%、50 年复利中位约 6.9%；三档市场只是 μ 与波动倍率不同。同一条市场路径对主角与同批 10 万人同时生效；每个 NPC 开局抽定自己的目标仓位（12% 空仓，其余 0–100% 每 5% 一档均匀），与主角共用同样的疾病与寿命规则。主界面顶栏「大盘」按钮可随时查看从入场到现在的指数走势（对数轴）、12 月均线、近 3/12 月涨跌与历史回撤，并按你的账户与目标仓位换算「指数每 ±1% → 账户约 ±多少」，辅助仓位决策。</div>
+                <div><span class="text-slate-100 font-medium">市场引擎（沿用「炒股人生」参数，按沪深300 2005–2025 周度特征校准）</span>：周对数收益 = 漂移 μ + 慢趋势 + 快趋势 + 特质冲击；慢趋势 AR(1) φ=0.90、σ=0.25%（半衰期约 7 周），快趋势 AR(1) φ=0.82、σ=0.35%，特质冲击为 t 分布（自由度 5、σ=2.72%，肥尾）。另加一条<span class="text-slate-100">指数硬上限</span>：任意时点起算、任意 ≥1 年（48 周）的窗口，指数年化涨幅都不超过 30%（逐周维护天花板，触顶只把当周涨幅削到上限，不会凭空下跌；下跌不设限；入场前 48 周按起点平盘虚拟计入，第一年就有 30% 的空间）。加上限后按 50 年路径蒙特卡洛复核：均衡档周波动约 2.6%、长期年化波动约 14%、50 年复利中位约 6.9%；三档市场只是 μ 与波动倍率不同。同一条市场路径对主角与同批 10 万人同时生效；每个 NPC 开局抽定自己的目标仓位（12% 空仓，其余 0–100% 每 5% 一档均匀），与主角共用同样的疾病与寿命规则。主界面顶栏「大盘」按钮可随时查看从入场到现在的指数走势（对数轴）、12 月均线、近 3/12 月涨跌与历史回撤，并按你的账户与目标仓位换算「指数每 ±1% → 账户约 ±多少」，辅助仓位决策。太空背景 K 线默认「月K线」铺满全部人生，可在主界面右上角一键切换 <span class="text-slate-100">日K / 周K / 月K / 年K</span>：月K、年K 铺满全部历史，周K 取最近 156 周、日K 取最近 120 个交易日（周收盘为真实行情，日线由周收盘与月K 的 OHLC 确定性插值，仅作展示、不影响任何数值）。</div>
                 <div class="overflow-x-auto">
                   <table class="w-full text-xs tabular-nums whitespace-nowrap">
                     <thead class="text-slate-400">
@@ -3319,6 +3503,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
         state.showEvents = !state.showEvents;
         renderScoreboard();
       },
+      setKlinePeriod(p) {
+        if (!KL_PERIODS.some(x => x.id === p)) return;
+        state.klinePeriod = p;
+        renderAll();
+      },
       jumpToEnd() {
         stopTimer();
         state.speedId = 0; // 仅本次快进不触发自动暂停；不动用户的「遇市场异动/疾病暂停」开关
@@ -3382,7 +3571,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     // 点击屏幕暂停 ↔ 继续（再点一次按上次档位继续）：仅「方框上方 K 线区域」有效，方框卡片/驾驶栏/面板/底部等其他部分无效
     // 用 pointerup / touchend 直接判定「抬起即切换」，不依赖 click：
     // iOS Safari 点非按钮元素（div/文字）常不派发 click，只靠 click 会点屏幕没反应
-    const TAP_UI_SEL = 'button, a, input, label, select, textarea, [role="button"], [onclick], #scoreboard-drawer, #market-drawer';
+    const TAP_UI_SEL = 'button, a, input, label, select, textarea, [role="button"], [onclick], #scoreboard-drawer, #market-drawer, #kline-ctl';
     let tapStart = null;
     const tapIsUI = (t) => !!(t && t.closest && t.closest(TAP_UI_SEL));
     // 有效点击区域：方框（舞台卡片）上方的 K 线区域 = 顶栏下沿 → 舞台卡片上沿之间（与 drawKline 同一套 DOM 实测口径）。
@@ -3426,6 +3615,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       resizeCosmos();
       if (state.scoreboardOpen) drawTrajectory('scoreboard-chart', 105);
       if (state.marketPanelOpen) drawMarketChart();
+      renderKlineCtl();
       drawKline();
       if (state.screen === 'debrief') { drawTrajectory('debrief-trajectory', 168); drawScatter(); drawParallel(); }
     });
