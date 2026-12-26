@@ -244,6 +244,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
     <!-- Main Center / Bottom Stage -->
     <div id="stage-root" class="flex-1 flex flex-col justify-center items-center py-3"></div>
 
+    <!-- 收益对比条：主界面实时显示 指数 / 我的账户 的累计收益率与年化收益率（不参与点击屏幕暂停区与 K 线方框测量） -->
+    <div id="perf-strip" class="w-full max-w-3xl mx-auto"></div>
+
     <!-- Subtle Bottom Cockpit (only during active run) -->
     <div id="cockpit-root" class="w-full max-w-3xl mx-auto"></div>
   </div>
@@ -1133,10 +1136,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
       const narrow = w < 640;
       const padX = narrow ? 12 : 24;
       const tbEl = document.getElementById('top-bar'), ckEl = document.getElementById('cockpit-root'), stEl = document.getElementById('stage-root');
+      const pfEl = document.getElementById('perf-strip');
       const tbR = tbEl ? tbEl.getBoundingClientRect() : null;
       const ckR = ckEl ? ckEl.getBoundingClientRect() : null;
+      const pfR = pfEl ? pfEl.getBoundingClientRect() : null;
       const tbBottom = tbR && tbR.height > 0 ? tbR.bottom : 56;
-      const ckTop = ckR && ckR.height > 0 ? ckR.top : h - 96;
+      // 底部边界：收益对比条（有高度时）位于驾驶舱之上，取更靠上的那个，K 线不压到指标条
+      let ckTop = ckR && ckR.height > 0 ? ckR.top : h - 96;
+      if (pfR && pfR.height > 4) ckTop = Math.min(ckTop, pfR.top);
       const x0 = padX, x1 = w - padX;
       const y0 = Math.max(54, Math.round(tbBottom) + 14);
       let y1 = Math.max(y0 + 140, Math.min(h - 36, Math.round(ckTop) - 12));
@@ -1267,6 +1274,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       renderScoreboard();
       renderStage();
       renderCockpit();
+      renderPerfStrip();
       drawKline();
     }
 
@@ -1475,6 +1483,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     </tbody>
                   </table>
                 </div>
+                <div><span class="text-rose-300 font-medium">主界面收益对比条（实时）</span>：方框下方常驻一行——「指数 累计 / 年化」对「我的账户 累计 / 年化」，每周推进后实时刷新。指数累计 = 最新点位 ÷ 1000 − 1；我的账户累计 = 总资产 ÷ <span class="text-slate-100">累计投入</span> − 1（累计投入 = 本金 ¥50,000 + 累计工资结余，与总览面板「累计投入」同口径）；年化 = (1 + 累计收益率)^(12 ÷ 已走月数) − 1（复利折年，不足 1 年按已走月份外推，未走满 1 个月显示 —）。红涨（玫红）绿跌（翠绿）。</div>
                 <div>胜率与赔率会随行情状态起伏，长期向表中数值收敛。</div>
               </div>
             </details>
@@ -1773,6 +1782,57 @@ Check your Browserslist config to be sure that your targets are set up correctly
           drawParallelHist('debrief-parallel');
         });
       }
+    }
+
+    // =========================================================================
+    //  收益对比条（主界面实时）：指数 vs 我的账户 —— 累计收益率 & 年化收益率
+    //  指数：累计 = 最新点位 / 1000 − 1；年化 = (最新点位 / 1000)^(12 / 已走月数) − 1
+    //  我的账户：累计 = 总资产 / 累计投入 − 1（累计投入 = 本金 ¥5 万 + 累计工资结余，与总览面板「累计投入」同口径）；
+    //        年化 = (1 + 累计收益率)^(12 / 已走月数) − 1（复利折年；不足 1 年按已走月份外推，未走满 1 个月显示 —）
+    //  数值异常（累计投入 ≤ 0、总资产 ≤ 0）显示 —；随 renderAll() 每次推进实时刷新
+    // =========================================================================
+    function perfStats() {
+      const m = state.month || 0;
+      const idx = state.market ? state.market.index : INDEX_START;
+      const idxCum = idx / INDEX_START - 1;
+      const idxAnn = (m > 0 && idx > 0) ? Math.pow(idx / INDEX_START, 12 / m) - 1 : null;
+      const invested = INITIAL_CAPITAL + state.totals.saved;
+      const total = state.cash + state.stock;
+      const myCum = invested > 0 ? total / invested - 1 : null;
+      const myAnn = (invested > 0 && m > 0 && total > 0) ? Math.pow(total / invested, 12 / m) - 1 : null;
+      return { m, idx, idxCum, idxAnn, invested, total, myCum, myAnn };
+    }
+
+    function fmtRatePct(r) {
+      if (r == null || !Number.isFinite(r)) return '—';
+      const v = r * 100;
+      if (Math.abs(v) < 0.05) return '0.0%';
+      return `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;
+    }
+
+    function renderPerfStrip() {
+      const el = document.getElementById('perf-strip');
+      if (!el) return;
+      if (state.screen !== 'playing') { if (el.innerHTML) el.innerHTML = ''; return; }
+      const p = perfStats();
+      const clsOf = r => (r == null || !Number.isFinite(r)) ? 'text-slate-500' : (r > 0 ? 'text-rose-400' : (r < 0 ? 'text-emerald-400' : 'text-slate-200'));
+      const tip = '指数累计 = 最新点位 ÷ 1000 − 1；我的累计 = 总资产 ÷ 累计投入 − 1（累计投入 = 本金 ¥5 万 + 累计工资结余，与总览面板同口径）；年化 = (1 + 累计收益率)^(12 ÷ 已走月数) − 1，不足 1 年按已走月份复利外推（未走满 1 个月显示 —）';
+      el.innerHTML = `
+        <div class="space-glass rounded-2xl px-3 py-1.5 mb-1.5 text-[11px] tabular-nums leading-snug" title="${tip}">
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-x-3 gap-y-0.5">
+            <span class="flex items-center gap-1.5 whitespace-nowrap">
+              <span class="font-semibold text-sky-300">指数</span>
+              <span class="text-slate-400">累计</span><span class="font-semibold ${clsOf(p.idxCum)}">${fmtRatePct(p.idxCum)}</span>
+              <span class="text-slate-400">年化</span><span class="font-semibold ${clsOf(p.idxAnn)}">${fmtRatePct(p.idxAnn)}</span>
+            </span>
+            <span class="hidden sm:inline text-slate-600">|</span>
+            <span class="flex items-center gap-1.5 whitespace-nowrap">
+              <span class="font-semibold text-amber-200">我的账户</span>
+              <span class="text-slate-400">累计</span><span class="font-semibold ${clsOf(p.myCum)}">${fmtRatePct(p.myCum)}</span>
+              <span class="text-slate-400">年化</span><span class="font-semibold ${clsOf(p.myAnn)}">${fmtRatePct(p.myAnn)}</span>
+            </span>
+          </div>
+        </div>`;
     }
 
     function renderCockpit() {
