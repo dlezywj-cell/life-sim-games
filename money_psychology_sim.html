@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#050816" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>安全垫的倒 U · 金钱心理学 · 量化模拟</title>
+<style>
+  :root{
+    --a:#fb923c; --a2:#f87171; --b:#38bdf8; --p:#fbbf24; --c:#94a3b8;
+    --line:rgba(148,163,184,.18);
+    --txt:#e2e8f0; --muted:#94a3b8; --dim:#64748b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+    color:var(--txt);
+    background:
+      radial-gradient(1000px 560px at 12% -8%, rgba(56,189,248,.18), transparent 60%),
+      radial-gradient(900px 500px at 92% 2%, rgba(251,146,60,.13), transparent 60%),
+      radial-gradient(820px 640px at 50% 110%, rgba(99,102,241,.14), transparent 60%),
+      #050816;
+    min-height:100vh;
+    padding:max(18px,env(safe-area-inset-top)) 14px max(30px,env(safe-area-inset-bottom));
+    font-size:14px; line-height:1.6;
+  }
+  .stars{
+    position:fixed;inset:0;pointer-events:none;opacity:.5;z-index:0;
+    background-image:
+      radial-gradient(1px 1px at 12% 22%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 78% 14%, #cbd5e1 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 42% 62%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 88% 74%, #93c5fd 50%, transparent 51%),
+      radial-gradient(1px 1px at 24% 86%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 63% 38%, #fde68a 50%, transparent 51%),
+      radial-gradient(1px 1px at 8% 54%, #cbd5e1 50%, transparent 51%),
+      radial-gradient(1px 1px at 55% 12%, #fff 50%, transparent 51%);
+  }
+  .wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;display:grid;gap:14px;}
+  header{text-align:center;padding:10px 4px 4px;}
+  .kicker{font-size:11.5px;letter-spacing:.22em;color:#7dd3fc;text-transform:uppercase;margin:0 0 10px;}
+  h1{margin:0;font-size:clamp(26px,7vw,38px);font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.18;}
+  .sub{margin:12px auto 0;max-width:38em;font-size:13.5px;line-height:1.85;color:var(--muted);}
+  .sub b{color:#cbd5e1;font-weight:600;}
+
+  .card{
+    background:linear-gradient(180deg, rgba(13,22,44,.86), rgba(9,15,32,.82));
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:16px 16px 15px;
+    box-shadow:0 14px 40px rgba(0,0,0,.38);
+    min-width:0;
+  }
+  .sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
+  .sec-head h2{margin:0;font-size:15.5px;font-weight:700;color:#fff;letter-spacing:.01em;}
+  .sec-sub{font-size:12px;color:var(--dim);margin:0 0 8px;}
+  .sec-desc{font-size:12.5px;color:var(--muted);margin:0 0 12px;line-height:1.75;}
+
+  details.intro summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#cbd5e1;list-style:none;display:flex;align-items:center;justify-content:space-between;}
+  details.intro summary::-webkit-details-marker{display:none;}
+  details.intro summary::after{content:"展开";font-size:12px;font-weight:600;color:#7dd3fc;border:1px solid rgba(125,211,252,.35);border-radius:999px;padding:2px 10px;}
+  details.intro[open] summary::after{content:"收起";}
+  .intro-body{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.85;}
+  .intro-body p{margin:0 0 8px;}
+  .intro-body b{color:#cbd5e1;}
+  .intro-body ul{margin:0 0 8px;padding-left:18px;display:grid;gap:4px;}
+  .formula{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;color:#a5b4fc;background:rgba(2,6,23,.6);
+    border:1px solid rgba(148,163,184,.14);border-radius:10px;
+    padding:10px 12px;margin:8px 0 10px;line-height:1.85;overflow-x:auto;white-space:pre;
+  }
+
+  /* ---------- 参数区 ---------- */
+  .fgroup{margin-bottom:12px;}
+  .fgroup:last-of-type{margin-bottom:6px;}
+  .fg-head{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;flex-wrap:wrap;}
+  .fg-title{font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#cbd5e1;display:inline-flex;align-items:center;gap:6px;}
+  .fg-title::before{content:"";width:8px;height:8px;border-radius:50%;background:#64748b;}
+  .fgroup.acc-a .fg-title::before{background:var(--a);}
+  .fgroup.acc-b .fg-title::before{background:var(--b);}
+  .fgroup.acc-c .fg-title::before{background:var(--c);}
+  .fg-hint{font-size:11px;color:var(--dim);}
+  .fg-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:7px 9px;}
+  .fld{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    background:rgba(15,23,42,.62);border:1px solid rgba(148,163,184,.14);
+    border-radius:11px;padding:6px 9px 6px 11px;min-width:0;
+  }
+  .fld-l{font-size:12px;color:#94a3b8;white-space:nowrap;}
+  .fld-i{display:flex;align-items:center;gap:4px;flex:0 0 auto;}
+  .fld input{
+    width:68px;background:rgba(2,6,23,.78);border:1px solid rgba(148,163,184,.24);
+    border-radius:8px;color:#fff;font-size:14px;font-weight:700;text-align:right;
+    padding:4px 7px;font-variant-numeric:tabular-nums;outline:none;
+    -webkit-appearance:none;appearance:textfield;
+  }
+  .fld input::-webkit-outer-spin-button,.fld input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  .fld input:focus{border-color:#38bdf8;}
+  .fld .unit{font-size:11px;color:var(--dim);min-width:20px;}
+  .quick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--dim);}
+  .chip{
+    background:rgba(15,23,42,.7);border:1px solid rgba(148,163,184,.28);color:#cbd5e1;
+    border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer;
+    font-variant-numeric:tabular-nums;transition:border-color .12s;
+  }
+  .chip:hover{border-color:#38bdf8;}
+  .btn{
+    border:0;border-radius:999px;padding:10px 18px;font-size:13.5px;font-weight:700;cursor:pointer;
+    font-variant-numeric:tabular-nums;transition:transform .1s ease;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:linear-gradient(90deg,#38bdf8,#fbbf24);color:#04101f;box-shadow:0 8px 22px rgba(0,0,0,.35);}
+  .btn.ghost{background:rgba(15,23,42,.7);color:#cbd5e1;border:1px solid rgba(148,163,184,.3);}
+  .btn.sm{padding:5px 12px;font-size:12px;}
+
+  .alloc{margin-top:14px;padding-top:12px;border-top:1px dashed rgba(148,163,184,.16);}
+  .alloc-row{display:grid;grid-template-columns:1fr 1fr 96px;gap:10px 16px;align-items:end;}
+  .alloc-item{min-width:0;}
+  .alloc-item label,.alloc-item span{display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-bottom:2px;}
+  .alloc-item b{color:#fff;font-variant-numeric:tabular-nums;margin-left:6px;}
+  .alloc-item.a b{color:var(--a);} .alloc-item.b b{color:var(--b);} .alloc-item.c b{color:#cbd5e1;}
+  .alloc-item.c{padding-bottom:5px;}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:rgba(148,163,184,.22);}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;margin-top:-6px;border:3px solid #0b1220;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;}
+  input[type=range]::-moz-range-track{height:6px;border-radius:999px;background:rgba(148,163,184,.22);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border:3px solid #0b1220;border-radius:50%;background:#fff;}
+  .alloc-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;margin-top:8px;background:rgba(148,163,184,.12);}
+  .alloc-bar i{display:block;height:100%;transition:width .15s ease;}
+  .alloc-bar i:nth-child(1){background:var(--a);}
+  .alloc-bar i:nth-child(2){background:var(--b);}
+  .alloc-bar i:nth-child(3){background:rgba(148,163,184,.45);}
+
+  .run-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;}
+  .status{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;}
+  .status.busy{color:#7dd3fc;}
+  .status.warn{color:#fbbf24;}
+  .status.ok{color:#64748b;}
+  .status.err{color:#f87171;}
+
+  /* ---------- 三张结果卡 ---------- */
+  .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(258px,1fr));gap:14px;}
+  .sc{padding:14px 15px 12px;position:relative;overflow:hidden;}
+  .sc::before{content:"";position:absolute;inset:0 0 auto 0;height:2.5px;background:var(--bar,#64748b);opacity:.9;}
+  .sc.a{--bar:linear-gradient(90deg,#fb923c,#f87171);}
+  .sc.b{--bar:linear-gradient(90deg,#38bdf8,#34d399);}
+  .sc.p{--bar:linear-gradient(90deg,#fbbf24,#38bdf8);}
+  .sc-head h3{margin:0;font-size:13.5px;font-weight:700;color:#fff;display:flex;align-items:center;gap:7px;}
+  .sc-head .dot{width:8px;height:8px;border-radius:50%;background:var(--bar);flex:0 0 auto;}
+  .sc-sub{margin:4px 0 8px;font-size:11.5px;color:var(--dim);line-height:1.6;min-height:18px;}
+  .hero{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 0 8px;border-bottom:1px solid rgba(148,163,184,.16);}
+  .hero-l{font-size:11.5px;color:#94a3b8;}
+  .hero-v{font-size:26px;font-weight:800;color:#fff;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;}
+  .kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:12.5px;border-bottom:1px dashed rgba(148,163,184,.12);}
+  .kv:last-child{border-bottom:0;padding-bottom:0;}
+  .kv span{color:#94a3b8;min-width:0;}
+  .kv b{color:#e2e8f0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
+
+  /* ---------- 结论 ---------- */
+  .verdict{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:7px;}
+  .verdict li{
+    position:relative;padding:8px 11px 8px 28px;font-size:12.8px;line-height:1.75;color:#cbd5e1;
+    background:rgba(2,6,23,.42);border:1px solid rgba(148,163,184,.12);border-radius:11px;
+  }
+  .verdict li::before{content:"";position:absolute;left:12px;top:14px;width:6px;height:6px;border-radius:50%;background:#38bdf8;opacity:.85;}
+  .verdict li b{color:#fff;font-weight:700;}
+  .verdict li b.hi{color:#fbbf24;}
+  .verdict li b.bad{color:#fb923c;}
+  .verdict li b.good{color:#34d399;}
+
+  .chart-wrap{margin-top:4px;}
+  .chart{display:block;width:100%;border-radius:12px;background:rgba(2,6,23,.42);border:1px solid rgba(148,163,184,.1);}
+  #hist-cv{height:260px;}
+  #scan-cv{height:270px;}
+  #path-cv{height:232px;}
+  .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:#94a3b8;margin:0 0 6px;}
+  .lg span{display:inline-flex;align-items:center;gap:5px;}
+  .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;}
+  .lg b{color:#e2e8f0;font-weight:700;font-variant-numeric:tabular-nums;}
+  .lg .lg-note{color:var(--dim);}
+
+  .radio-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;}
+  .rd{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#cbd5e1;background:rgba(15,23,42,.6);border:1px solid rgba(148,163,184,.22);border-radius:999px;padding:5px 13px 5px 9px;cursor:pointer;}
+  .rd input{accent-color:#38bdf8;margin:0;}
+  .rd b{color:#fff;font-variant-numeric:tabular-nums;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
+  .wchip{display:inline-flex;flex-direction:column;align-items:center;gap:1px;padding:4px 8px;border-radius:9px;background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.14);min-width:52px;}
+  .wchip b{font-size:10.5px;color:#94a3b8;font-weight:600;font-variant-numeric:tabular-nums;}
+  .wchip em{font-style:normal;font-size:11.5px;color:#e2e8f0;font-variant-numeric:tabular-nums;}
+  .wchip.peak{border-color:rgba(251,191,36,.65);background:rgba(251,191,36,.12);}
+  .wchip.peak b{color:#fbbf24;}
+  .wchip.peak em{color:#fde68a;font-weight:700;}
+
+  /* ---------- 抽一局 ---------- */
+  .draw-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .sel{
+    background:rgba(15,23,42,.8);border:1px solid rgba(148,163,184,.3);color:#e2e8f0;
+    border-radius:999px;padding:8px 14px;font-size:13px;outline:none;
+  }
+  .draw-tag{font-size:12px;color:#94a3b8;margin:0 0 6px;min-height:18px;}
+  .draw-tag b{color:#fff;}
+  .draw-tag .crash{color:#fb923c;}
+  .draw-tag .none{color:#34d399;}
+  .draw-log{margin-top:8px;}
+  .draw-log-l{font-size:11.5px;color:#94a3b8;margin-bottom:5px;}
+  .draw-log-list{display:flex;flex-wrap:wrap;gap:4px;}
+  .dchip{font-size:10.5px;padding:2px 7px;border-radius:7px;background:rgba(15,23,42,.6);border:1px solid rgba(148,163,184,.16);color:#cbd5e1;font-variant-numeric:tabular-nums;}
+  .dchip.hi{border-color:rgba(52,211,153,.4);color:#6ee7b7;}
+  .dchip.lo{border-color:rgba(251,146,60,.4);color:#fdba74;}
+  .empty{font-size:12px;color:var(--dim);padding:6px 0;}
+  footer{text-align:center;font-size:11.5px;color:#64748b;line-height:1.85;padding:6px 6px 2px;}
+  footer b{color:#94a3b8;font-weight:600;}
+  @media (max-width:520px){
+    .wrap{gap:12px;}
+    .card{padding:14px 13px 13px;border-radius:16px;}
+    .fg-items{grid-template-columns:1fr 1fr;}
+    .fld{padding:6px 8px;}
+    .fld input{width:72px;font-size:13px;}
+    .fld-l{font-size:11.5px;}
+    .hero-v{font-size:23px;}
+    .alloc-row{grid-template-columns:1fr 1fr;gap:8px 12px;}
+    .alloc-item.c{grid-column:1 / -1;padding-bottom:0;}
+  }
+</style>
+</head>
+<body>
+<div class="stars" aria-hidden="true"></div>
+<div class="wrap">
+
+  <header>
+    <p class="kicker">金钱心理学 · 量化模拟</p>
+    <h1>安全垫的倒 U</h1>
+    <p class="sub">同样手握 <b>10 万滚 30 年</b>，都吃 12% 的年波动：A 路年均 +15%，但每年有 5% 概率踩雷亏掉 90%；B 路年均 +8%，避开雷区。高收益那条的<b>群体平均</b>很高，<b>个人中位数</b>却被雷劈回起点——参数全部可以自己改。</p>
+  </header>
+
+  <details class="card intro">
+    <summary>模型口径与说明（点开看）</summary>
+    <div class="intro-body">
+      <p>摩根·豪泽尔《金钱心理学》的一个核心区分：<b>赚钱与守钱是两套技能</b>，关键是留出容错空间、不被踢出牌桌。这个页面把「容错空间」写成可算的东西：给高风险资产配一部分现金（或稳健资产），个人中位数会先升后降，形成<b>倒 U</b>。</p>
+      <ul>
+        <li><b>年收益</b>：非踩雷年是独立同分布的对数正态，算术年均 = 你填的 μ，年波动 = σ（σ 越大，几何年化被波动拖得越低）。</li>
+        <li><b>踩雷</b>：每年独立判一次，概率 = 你填的百分比；踩雷当年直接乘 (1 − 亏损率)，不再叠加当年波动。</li>
+        <li><b>配对对照</b>：A 与 B 在同一个平行世界里共用同一支波动冲击（同一片天），踩雷事件各自独立。所以 B 胜率 ≈ A 至少踩一次雷的概率。</li>
+        <li><b>我的组合</b>：A / B / 现金按占比线性加权，每年按占比混合，不做再平衡，也没有费用与税。</li>
+        <li><b>倒 U 扫描</b>：用 2 万次<b>共享随机数</b>扫 A 占比 0→100%（5% 一档），安全垫可选现金或 B；共享随机数让各档曲线平滑可比。</li>
+        <li><b>抽一局</b>：用同样的规则抽一个独立的 30 年世界，看它落在分布的哪个位置；记录存在你自己的浏览器里。</li>
+      </ul>
+      <div class="formula">非踩雷年  r = exp( ln(1+μ) − σ²/2 + σ·Z )，Z ~ N(0,1)
+          （E[r] = 1+μ，即填进去的算术年均）
+踩雷年    r = 1 − 亏损率（不再叠加当年波动）
+组合      r = wA·rA + wB·rB + wC·(1 + 现金年化)
+实际购买力 = 终值 ÷ (1 + 通胀)^年数</div>
+      <p style="color:#64748b;">全部参数均为数学模拟假设，与原著定性洞见严格区分，仅供学习交流，不构成投资建议。默认参数即推文所给那一组：10 万、30 年、A 15%/12%/5% 踩雷亏 90%、B 8%/12%/0 踩雷、现金 2%、通胀 3%。</p>
+    </div>
+  </details>
+
+  <!-- ① 参数 -->
+  <section class="card">
+    <div class="sec-head">
+      <h2>① 参数 · 全部可改</h2>
+      <button class="btn ghost sm" id="btn-reset">恢复题中参数</button>
+    </div>
+    <div id="field-groups"></div>
+    <div class="alloc">
+      <p class="sec-sub">我的组合配置（第三条结果卡用这一组）</p>
+      <div class="alloc-row">
+        <div class="alloc-item a">
+          <label for="f-allocA">高风险 A<b id="lab-allocA">70%</b></label>
+          <input type="range" id="f-allocA" min="0" max="100" step="5" value="70">
+        </div>
+        <div class="alloc-item b">
+          <label for="f-allocB">稳健 B<b id="lab-allocB">0%</b></label>
+          <input type="range" id="f-allocB" min="0" max="100" step="5" value="0">
+        </div>
+        <div class="alloc-item c">
+          <span>现金<b id="lab-allocC">30%</b></span>
+        </div>
+      </div>
+      <div class="alloc-bar"><i id="bar-a" style="width:70%"></i><i id="bar-b" style="width:0%"></i><i id="bar-c" style="width:30%"></i></div>
+    </div>
+    <div class="run-row">
+      <button class="btn primary" id="btn-run">重新模拟</button>
+      <span class="status" id="status">—</span>
+    </div>
+  </section>
+
+  <!-- ② 三张结果卡 -->
+  <section class="duo">
+    <div class="card sc a">
+      <div class="sc-head"><h3><i class="dot"></i>路径 A · 高风险</h3></div>
+      <p class="sc-sub" id="a-sub">—</p>
+      <div class="hero"><span class="hero-l">个人中位数</span><span class="hero-v" id="a-med">—</span></div>
+      <div class="kv"><span>群体平均</span><b id="a-mean">—</b></div>
+      <div class="kv"><span>中间一半 25–75%</span><b id="a-r1">—</b></div>
+      <div class="kv"><span>九成区间 5–95%</span><b id="a-r2">—</b></div>
+      <div class="kv"><span>至少踩雷一次</span><b id="a-crash">—</b></div>
+      <div class="kv"><span id="a-below-l">30 年后仍亏本金</span><b id="a-below">—</b></div>
+    </div>
+    <div class="card sc b">
+      <div class="sc-head"><h3><i class="dot"></i>路径 B · 稳健</h3></div>
+      <p class="sc-sub" id="b-sub">—</p>
+      <div class="hero"><span class="hero-l">个人中位数</span><span class="hero-v" id="b-med">—</span></div>
+      <div class="kv"><span>群体平均</span><b id="b-mean">—</b></div>
+      <div class="kv"><span>中间一半 25–75%</span><b id="b-r1">—</b></div>
+      <div class="kv"><span>九成区间 5–95%</span><b id="b-r2">—</b></div>
+      <div class="kv"><span>至少踩雷一次</span><b id="b-crash">—</b></div>
+      <div class="kv"><span id="b-below-l">30 年后仍亏本金</span><b id="b-below">—</b></div>
+    </div>
+    <div class="card sc p">
+      <div class="sc-head"><h3><i class="dot"></i>我的组合</h3></div>
+      <p class="sc-sub" id="p-sub">—</p>
+      <div class="hero"><span class="hero-l">个人中位数</span><span class="hero-v" id="p-med">—</span></div>
+      <div class="kv"><span>群体平均</span><b id="p-mean">—</b></div>
+      <div class="kv"><span>中间一半 25–75%</span><b id="p-r1">—</b></div>
+      <div class="kv"><span>九成区间 5–95%</span><b id="p-r2">—</b></div>
+      <div class="kv"><span>踩雷至少一次</span><b id="p-crash">—</b></div>
+      <div class="kv"><span>跑赢纯 A 的平行世界</span><b id="p-wina">—</b></div>
+      <div class="kv"><span>跑赢纯 B 的平行世界</span><b id="p-winb">—</b></div>
+    </div>
+  </section>
+
+  <!-- ③ 结论 + 分布 -->
+  <section class="card">
+    <div class="sec-head"><h2>② 对照结论</h2></div>
+    <ul class="verdict" id="verdict"></ul>
+    <div class="chart-wrap">
+      <div class="lg">
+        <span><i style="background:#fb923c"></i>路径 A · 中位 <b id="lg-medA">—</b></span>
+        <span><i style="background:#38bdf8"></i>路径 B · 中位 <b id="lg-medB">—</b></span>
+        <span class="lg-note">横轴对数刻度（单位：元，标注为万元）；虚线 + 顶部三角为中位</span>
+      </div>
+      <canvas id="hist-cv" class="chart"></canvas>
+    </div>
+  </section>
+
+  <!-- ④ 倒 U -->
+  <section class="card">
+    <div class="sec-head"><h2>③ 安全垫的倒 U</h2></div>
+    <p class="sec-desc">固定用「高风险 A」和一种安全垫做组合，把 A 的占比从 100% 一路调到 0%，每档跑 2 万次，看个人中位数怎么走：太激进会被踢出牌桌，太保守跑不过通胀。</p>
+    <div class="radio-row">
+      <label class="rd"><input type="radio" name="scanSafety" value="cash" checked><span>安全垫 = 现金（年化 <b id="rd-cash">2%</b>）</span></label>
+      <label class="rd"><input type="radio" name="scanSafety" value="B"><span>安全垫 = 稳健资产 B</span></label>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="scan-cv" class="chart"></canvas>
+    </div>
+    <div class="chips" id="scan-chips"></div>
+    <ul class="verdict" id="scan-notes" style="margin-top:10px;"></ul>
+  </section>
+
+  <!-- ⑤ 抽一局 -->
+  <section class="card">
+    <div class="sec-head"><h2>④ 替你抽一个 30 年</h2></div>
+    <p class="sec-desc">群体数字看完了，抽一局亲手体验：同一个策略，你抽到的这一个世界可能离中位数很远——这正是「平均数陷阱」的体感来源。</p>
+    <div class="draw-row">
+      <select id="draw-strategy" class="sel">
+        <option value="A">路径 A · 高风险</option>
+        <option value="B">路径 B · 稳健</option>
+        <option value="P">我的组合</option>
+      </select>
+      <button class="btn primary" id="btn-draw">抽一局</button>
+      <button class="btn ghost sm" id="btn-draw-clear">清空记录</button>
+    </div>
+    <div class="draw-tag" id="draw-tag"></div>
+    <canvas id="path-cv" class="chart"></canvas>
+    <div id="draw-res"></div>
+    <div class="draw-log" id="draw-log"></div>
+  </section>
+
+  <footer>
+    <p><b>声明</b>：全部参数均为数学模拟假设，与原著定性洞见严格区分，仅供学习交流，不构成投资建议。</p>
+    <p>Money Psychology Sim · 单文件离线运行 · 记录只存在你自己的浏览器里</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   0. 常量与工具
+   ============================================================ */
+const DEF = {
+  principalWan: 10, years: 30, trials: 100000,
+  aMean: 15, aVol: 12, aCrashP: 5, aCrashLoss: 90,
+  bMean: 8,  bVol: 12, bCrashP: 0, bCrashLoss: 90,
+  cashRate: 2, inflation: 3,
+  allocA: 70, allocB: 0, scanSafety: 'cash'
+};
+
+const FIELD_GROUPS = [
+  { title:'基础', cls:'', hint:'本金单位万元；次数越多越稳、越慢', items:[
+    { k:'principalWan', l:'本金', u:'万元', step:1, min:0.1, max:100000 },
+    { k:'years', l:'年限', u:'年', step:1, min:1, max:80 },
+    { k:'trials', l:'模拟次数', u:'次', step:10000, min:1000, max:500000 }
+  ]},
+  { title:'高风险资产 A', cls:'acc-a', hint:'非踩雷年算术年均 = 该值；踩雷年直接乘 (1 − 亏损率)', items:[
+    { k:'aMean', l:'年均收益', u:'%', step:1, min:-95, max:200 },
+    { k:'aVol', l:'年波动', u:'%', step:1, min:0, max:150 },
+    { k:'aCrashP', l:'踩雷概率 / 年', u:'%', step:0.5, min:0, max:100 },
+    { k:'aCrashLoss', l:'踩雷亏损', u:'%', step:5, min:0, max:100 }
+  ]},
+  { title:'稳健资产 B', cls:'acc-b', hint:'默认无雷区（踩雷概率 0），也可以给它加雷', items:[
+    { k:'bMean', l:'年均收益', u:'%', step:1, min:-95, max:200 },
+    { k:'bVol', l:'年波动', u:'%', step:1, min:0, max:150 },
+    { k:'bCrashP', l:'踩雷概率 / 年', u:'%', step:0.5, min:0, max:100 },
+    { k:'bCrashLoss', l:'踩雷亏损', u:'%', step:5, min:0, max:100 }
+  ]},
+  { title:'现金与通胀', cls:'acc-c', hint:'现金固定年化，通胀只用来折算实际购买力', items:[
+    { k:'cashRate', l:'现金年化', u:'%', step:0.5, min:-50, max:100 },
+    { k:'inflation', l:'通胀', u:'%', step:0.5, min:-50, max:100 }
+  ]}
+];
+
+const DRAW_KEY = 'money_psycho_draws_v1';
+const state = { cfg:null, res:null, scan:null, draw:null, timer:0, running:false, pending:false };
+
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function sgn(v){ return (v>0?'+':'') + v; }
+function fmtMoney(v){
+  if (!isFinite(v)) return '—';
+  if (Math.abs(v) >= 10000) return (v/10000).toFixed(2) + ' 万';
+  return '¥' + Math.round(v).toLocaleString('en-US');
+}
+function fmtWan(v){ return (v/10000).toFixed(1) + '万'; }
+function fmtPct(x, d){ return (x*100).toFixed(d===undefined?1:d) + '%'; }
+function fmtX(a, b, d){ const r = (b === 0 || !isFinite(b)) ? NaN : a / b; return isFinite(r) ? r.toFixed(d === undefined ? 2 : d) : '—'; }
+function fmtNum(v){ return Math.round(v).toLocaleString('en-US'); }
+
+/* mulberry32 PRNG */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+/* Box-Muller 正态，缓存第二个值 */
+function gaussFactory(rng){
+  let has = false, spare = 0;
+  return function(){
+    if (has) { has = false; return spare; }
+    let u = rng(), v = rng();
+    if (u < 1e-12) u = 1e-12;
+    const r = Math.sqrt(-2 * Math.log(u)), th = 2 * Math.PI * v;
+    spare = r * Math.sin(th); has = true;
+    return r * Math.cos(th);
+  };
+}
+function quantile(sorted, p){
+  const n = sorted.length; if (!n) return 0;
+  const i = (n - 1) * p, lo = Math.floor(i), hi = Math.min(n - 1, lo + 1), f = i - lo;
+  return sorted[lo] * (1 - f) + sorted[hi] * f;
+}
+function pctBelow(sorted, v){
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] <= v) lo = mid + 1; else hi = mid; }
+  return lo / sorted.length;
+}
+
+/* ============================================================
+   1. 引擎
+   ============================================================ */
+function runMain(cfg){
+  const P0 = cfg.principalWan * 10000, Y = cfg.years, N = cfg.trials;
+  const wA = cfg.allocA / 100, wB = cfg.allocB / 100, wC = Math.max(0, 1 - wA - wB);
+  const sigA = cfg.aVol / 100, sigB = cfg.bVol / 100;
+  const muA = Math.log(1 + cfg.aMean / 100) - sigA * sigA / 2;
+  const muB = Math.log(1 + cfg.bMean / 100) - sigB * sigB / 2;
+  const probA = cfg.aCrashP / 100, probB = cfg.bCrashP / 100;
+  const keepA = 1 - cfg.aCrashLoss / 100, keepB = 1 - cfg.bCrashLoss / 100;
+  const cashMul = 1 + cfg.cashRate / 100;
+
+  const gz = gaussFactory(mulberry32((cfg.seed ^ 0x9e3779b9) >>> 0));
+  const uA = mulberry32((cfg.seed ^ 0x85ebca6b) >>> 0);
+  const uB = mulberry32((cfg.seed ^ 0xc2b2ae35) >>> 0);
+
+  const vA = new Float64Array(N), vB = new Float64Array(N), vP = new Float64Array(N);
+  let nCrashA = 0, nCrashB = 0, nCrashP = 0, bWinsA = 0, pWinsA = 0, pWinsB = 0;
+
+  for (let j = 0; j < N; j++){
+    let a = 1, b = 1, p = 1, hitA = false, hitB = false;
+    for (let y = 0; y < Y; y++){
+      const z = gz();
+      let rA, rB;
+      if (probA > 0 && uA() < probA) { rA = keepA; hitA = true; } else { rA = Math.exp(muA + sigA * z); }
+      if (probB > 0 && uB() < probB) { rB = keepB; hitB = true; } else { rB = Math.exp(muB + sigB * z); }
+      a *= rA; b *= rB;
+      p *= (wA * rA + wB * rB + wC * cashMul);
+    }
+    const A = a * P0, B = b * P0, P = p * P0;
+    vA[j] = A; vB[j] = B; vP[j] = P;
+    if (hitA) nCrashA++;
+    if (hitB) nCrashB++;
+    if (hitA || hitB) nCrashP++;
+    if (B > A) bWinsA++;
+    if (P > A) pWinsA++;
+    if (P > B) pWinsB++;
+  }
+  return {
+    cfg, N, P0, Y,
+    A: summarize(vA, P0), B: summarize(vB, P0), P: summarize(vP, P0),
+    crashA: nCrashA / N, crashB: nCrashB / N, crashP: nCrashP / N,
+    bWinRate: bWinsA / N, pWinRateA: pWinsA / N, pWinRateB: pWinsB / N
+  };
+}
+function summarize(arr, P0){
+  const n = arr.length;
+  const sorted = Float64Array.from(arr).sort();
+  let sum = 0, below = 0;
+  for (let i = 0; i < n; i++){ sum += arr[i]; if (arr[i] < P0) below++; }
+  return {
+    n, mean: sum / n, median: quantile(sorted, 0.5),
+    p05: quantile(sorted, 0.05), p25: quantile(sorted, 0.25),
+    p75: quantile(sorted, 0.75), p95: quantile(sorted, 0.95),
+    min: sorted[0], max: sorted[n - 1], belowShare: below / n, sorted
+  };
+}
+
+/* 倒 U 扫描：共享随机数，A 占比 0→100% 每 5% 一档 */
+function runScan(cfg, safety){
+  const S = 20000, Y = cfg.years, P0 = cfg.principalWan * 10000;
+  const sigA = cfg.aVol / 100, sigB = cfg.bVol / 100;
+  const muA = Math.log(1 + cfg.aMean / 100) - sigA * sigA / 2;
+  const muB = Math.log(1 + cfg.bMean / 100) - sigB * sigB / 2;
+  const probA = cfg.aCrashP / 100, probB = cfg.bCrashP / 100;
+  const keepA = 1 - cfg.aCrashLoss / 100, keepB = 1 - cfg.bCrashLoss / 100;
+  const cashMul = 1 + cfg.cashRate / 100;
+
+  const gz = gaussFactory(mulberry32((cfg.seed ^ 0x51ed270b) >>> 0));
+  const uA = mulberry32((cfg.seed ^ 0x1b873593) >>> 0);
+  const uB = mulberry32((cfg.seed ^ 0x2c1b3c6d) >>> 0);
+  const n = S * Y;
+  const RA = new Float64Array(n), RS = new Float64Array(n);
+  for (let i = 0; i < n; i++){
+    const z = gz();
+    RA[i] = (probA > 0 && uA() < probA) ? keepA : Math.exp(muA + sigA * z);
+    RS[i] = (safety === 'B')
+      ? ((probB > 0 && uB() < probB) ? keepB : Math.exp(muB + sigB * z))
+      : cashMul;
+  }
+  const pts = [];
+  for (let w = 0; w <= 100; w += 5){
+    const f = w / 100, g = 1 - f;
+    const vals = new Float64Array(S);
+    let sum = 0;
+    for (let j = 0; j < S; j++){
+      let v = 1; const base = j * Y;
+      for (let y = 0; y < Y; y++) v *= f * RA[base + y] + g * RS[base + y];
+      v *= P0; vals[j] = v; sum += v;
+    }
+    const srt = Float64Array.from(vals).sort();
+    pts.push({ w, med: quantile(srt, 0.5), mean: sum / S, p05: quantile(srt, 0.05), p95: quantile(srt, 0.95) });
+  }
+  let peak = pts[0];
+  for (let i = 1; i < pts.length; i++) if (pts[i].med > peak.med) peak = pts[i];
+  return { S, Y, P0, pts, peak, safety };
+}
+
+/* ============================================================
+   2. 参数面板
+   ============================================================ */
+function buildFields(){
+  let html = '';
+  FIELD_GROUPS.forEach(function(g){
+    html += '<div class="fgroup ' + (g.cls || '') + '">'
+      + '<div class="fg-head"><span class="fg-title">' + g.title + '</span>'
+      + (g.hint ? '<span class="fg-hint">' + g.hint + '</span>' : '') + '</div>'
+      + '<div class="fg-items">';
+    g.items.forEach(function(it){
+      html += '<label class="fld"><span class="fld-l">' + it.l + '</span>'
+        + '<span class="fld-i"><input type="number" id="f-' + it.k + '" inputmode="decimal" '
+        + 'value="' + DEF[it.k] + '" step="' + it.step + '" min="' + it.min + '" max="' + it.max + '">'
+        + '<span class="unit">' + it.u + '</span></span></label>';
+    });
+    html += '</div></div>';
+  });
+  html += '<div class="quick"><span>次数快捷</span>'
+    + '<button class="chip" data-trials="10000">1 万</button>'
+    + '<button class="chip" data-trials="50000">5 万</button>'
+    + '<button class="chip" data-trials="100000">10 万</button>'
+    + '<button class="chip" data-trials="200000">20 万</button>'
+    + '</div>';
+  document.getElementById('field-groups').innerHTML = html;
+}
+
+function readCfg(){
+  function num(k){
+    const el = document.getElementById('f-' + k);
+    const v = el ? parseFloat(el.value) : NaN;
+    return isFinite(v) ? v : DEF[k];
+  }
+  const cfg = {
+    principalWan: clamp(num('principalWan'), 0.1, 100000),
+    years: Math.round(clamp(num('years'), 1, 80)),
+    trials: Math.round(clamp(num('trials'), 1000, 500000)),
+    aMean: clamp(num('aMean'), -95, 200),
+    aVol: clamp(num('aVol'), 0, 150),
+    aCrashP: clamp(num('aCrashP'), 0, 100),
+    aCrashLoss: clamp(num('aCrashLoss'), 0, 100),
+    bMean: clamp(num('bMean'), -95, 200),
+    bVol: clamp(num('bVol'), 0, 150),
+    bCrashP: clamp(num('bCrashP'), 0, 100),
+    bCrashLoss: clamp(num('bCrashLoss'), 0, 100),
+    cashRate: clamp(num('cashRate'), -50, 100),
+    inflation: clamp(num('inflation'), -50, 100),
+    allocA: Math.round(clamp(+document.getElementById('f-allocA').value, 0, 100)),
+    allocB: Math.round(clamp(+document.getElementById('f-allocB').value, 0, 100)),
+    scanSafety: (document.querySelector('input[name="scanSafety"]:checked') || {value:'cash'}).value,
+    seed: 20261226
+  };
+  if (cfg.allocA + cfg.allocB > 100) cfg.allocB = 100 - cfg.allocA;
+  if (cfg.allocB < 0) cfg.allocB = 0;
+  return cfg;
+}
+
+function syncInputs(cfg){
+  FIELD_GROUPS.forEach(function(g){ g.items.forEach(function(it){
+    const el = document.getElementById('f-' + it.k);
+    if (el && +el.value !== cfg[it.k]) el.value = cfg[it.k];
+  }); });
+  document.getElementById('f-allocA').value = cfg.allocA;
+  document.getElementById('f-allocB').value = cfg.allocB;
+  syncAllocLabels();
+}
+function syncAllocLabels(){
+  const a = +document.getElementById('f-allocA').value;
+  const b = +document.getElementById('f-allocB').value;
+  const c = Math.max(0, 100 - a - b);
+  document.getElementById('lab-allocA').textContent = a + '%';
+  document.getElementById('lab-allocB').textContent = b + '%';
+  document.getElementById('lab-allocC').textContent = c + '%';
+  document.getElementById('bar-a').style.width = a + '%';
+  document.getElementById('bar-b').style.width = b + '%';
+  document.getElementById('bar-c').style.width = c + '%';
+}
+
+/* ============================================================
+   3. 渲染 · 结果卡与结论
+   ============================================================ */
+function renderCards(r, cfg){
+  function set(id, v){ const el = document.getElementById(id); if (el) el.textContent = v; }
+  const A = r.A, B = r.B, P = r.P;
+  const yrs = cfg.years;
+  set('a-sub', '年均 ' + sgn(cfg.aMean) + '% · 波动 ' + cfg.aVol + '% · 踩雷 ' + cfg.aCrashP + '%/年 · 踩雷亏 ' + cfg.aCrashLoss + '%');
+  set('b-sub', '年均 ' + sgn(cfg.bMean) + '% · 波动 ' + cfg.bVol + '% · 踩雷 ' + cfg.bCrashP + '%/年 · 踩雷亏 ' + cfg.bCrashLoss + '%');
+  set('a-med', fmtMoney(A.median)); set('a-mean', fmtMoney(A.mean));
+  set('a-r1', fmtMoney(A.p25) + ' – ' + fmtMoney(A.p75));
+  set('a-r2', fmtMoney(A.p05) + ' – ' + fmtMoney(A.p95));
+  set('a-crash', fmtPct(r.crashA, 1));
+  set('a-below-l', yrs + ' 年后仍亏本金'); set('a-below', fmtPct(A.belowShare, 1));
+  set('b-med', fmtMoney(B.median)); set('b-mean', fmtMoney(B.mean));
+  set('b-r1', fmtMoney(B.p25) + ' – ' + fmtMoney(B.p75));
+  set('b-r2', fmtMoney(B.p05) + ' – ' + fmtMoney(B.p95));
+  set('b-crash', fmtPct(r.crashB, 1));
+  set('b-below-l', yrs + ' 年后仍亏本金'); set('b-below', fmtPct(B.belowShare, 1));
+  set('p-sub', 'A ' + cfg.allocA + '% ／ B ' + cfg.allocB + '% ／ 现金 ' + Math.max(0, 100 - cfg.allocA - cfg.allocB) + '%');
+  set('p-med', fmtMoney(P.median)); set('p-mean', fmtMoney(P.mean));
+  set('p-r1', fmtMoney(P.p25) + ' – ' + fmtMoney(P.p75));
+  set('p-r2', fmtMoney(P.p05) + ' – ' + fmtMoney(P.p95));
+  set('p-crash', fmtPct(r.crashP, 1));
+  set('p-wina', fmtPct(r.pWinRateA, 1));
+  set('p-winb', fmtPct(r.pWinRateB, 1));
+  set('rd-cash', cfg.cashRate + '%');
+  set('lg-medA', fmtMoney(A.median));
+  set('lg-medB', fmtMoney(B.median));
+}
+
+function renderVerdict(r, cfg){
+  const A = r.A, B = r.B, P = r.P;
+  const items = [];
+  items.push('<b>反转</b>：路径 B 的个人中位数 <b>' + fmtMoney(B.median) + '</b>，是路径 A（' + fmtMoney(A.median) + '）的 <b class="hi">' + fmtX(B.median, A.median) + ' 倍</b>。而 A 的群体平均高达 ' + fmtMoney(A.mean) + '。');
+  items.push('<b>胜率</b>：同一个平行世界配对比较（共用波动冲击），<b class="good">' + fmtPct(r.bWinRate, 2) + '</b> 的世界由 B 胜出——几乎等于 A 至少踩一次雷的比例 ' + fmtPct(r.crashA, 2) + '。踩中一次，前面二十多年的复利几乎归零。');
+  items.push('<b>平均数陷阱</b>：A 的平均 / 中位 = <b class="bad">' + fmtX(A.mean, A.median) + ' 倍</b>——平均被 ' + fmtPct(1 - r.crashA, 1) + ' 从未踩雷的幸运世界拉高，而典型（中位）世界并没有分到。');
+  if (cfg.allocA === 100 && cfg.allocB === 0) {
+    items.push('<b>我的组合</b>：当前等于 100% 押 A。把上面的滑杆挪一点给现金或 B，看第 ③ 节的倒 U 和这一格怎么变。');
+  } else {
+    const cash = Math.max(0, 100 - cfg.allocA - cfg.allocB);
+    items.push('<b>我的组合</b>：A ' + cfg.allocA + '% ／ B ' + cfg.allocB + '% ／ 现金 ' + cash + '%，中位 <b class="hi">' + fmtMoney(P.median) + '</b>（是单押 A 的 ' + fmtX(P.median, A.median) + ' 倍、纯 B 的 ' + fmtX(P.median, B.median) + ' 倍）；在 ' + fmtPct(r.pWinRateA, 1) + ' 的平行世界跑赢单押 A，' + fmtPct(r.pWinRateB, 1) + ' 跑赢纯 B。');
+  }
+  document.getElementById('verdict').innerHTML = items.map(function(s){ return '<li>' + s + '</li>'; }).join('');
+}
+
+/* ---------- canvas 工具 ---------- */
+function chartCtx(id){
+  const cv = document.getElementById(id);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.max(280, Math.floor(cv.clientWidth || 640));
+  const H = Math.max(160, Math.floor(cv.clientHeight || 260));
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  return { ctx: ctx, W: W, H: H };
+}
+const FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+
+function drawHist(r, cfg){
+  const c = chartCtx('hist-cv'), ctx = c.ctx, W = c.W, H = c.H;
+  const padL = 46, padR = 12, padT = 18, padB = 26;
+  const x0 = padL, x1 = W - padR, y0 = H - padB, y1 = padT;
+  const pw = x1 - x0, ph = y0 - y1;
+  const P0 = r.P0;
+  const lo = Math.floor(Math.log10(Math.max(1, P0 * 0.004)));
+  const hi = Math.ceil(Math.log10(Math.max(r.A.max, r.B.max) * 1.03, 10));
+  const BINS = Math.max(22, Math.min(58, Math.round(pw / 9)));
+  const span = Math.max(0.5, hi - lo);
+  const binOf = function(v){
+    const lv = Math.log10(Math.max(v, Math.pow(10, lo - 0.5)));
+    return clamp(Math.floor((lv - lo) / span * BINS), 0, BINS - 1);
+  };
+  const hA = new Float64Array(BINS), hB = new Float64Array(BINS);
+  for (let i = 0; i < r.N; i++){ hA[binOf(r.A.sorted[i])]++; hB[binOf(r.B.sorted[i])]++; }
+  let mx = 0;
+  for (let i = 0; i < BINS; i++){ hA[i] /= r.N; hB[i] /= r.N; if (hA[i] > mx) mx = hA[i]; if (hB[i] > mx) mx = hB[i]; }
+  if (mx <= 0) mx = 1;
+
+  // 网格与 y 轴（世界占比）
+  ctx.font = '10px ' + FONT; ctx.textBaseline = 'middle';
+  for (let t = 0; t <= 4; t++){
+    const val = mx * t / 4, y = y0 - ph * (val / mx);
+    ctx.strokeStyle = 'rgba(148,163,184,.12)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y + 0.5); ctx.lineTo(x1, y + 0.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(148,163,184,.65)'; ctx.textAlign = 'right';
+    ctx.fillText((val * 100).toFixed(val * 100 < 1 ? 2 : 1) + '%', x0 - 6, y);
+  }
+  // 柱
+  const bw = pw / BINS;
+  for (let i = 0; i < BINS; i++){
+    const bx = x0 + i * bw;
+    const ah = ph * hA[i] / mx, bh = ph * hB[i] / mx;
+    if (ah > 0.2){ ctx.fillStyle = 'rgba(251,146,60,.55)'; ctx.fillRect(bx, y0 - ah, Math.max(1, bw - 1), ah); }
+    if (bh > 0.2){ ctx.fillStyle = 'rgba(56,189,248,.45)'; ctx.fillRect(bx, y0 - bh, Math.max(1, bw - 1), bh); }
+  }
+  // x 轴刻度（10^k 元 → 万元）
+  ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(148,163,184,.7)'; ctx.textAlign = 'center';
+  for (let k = Math.ceil(lo); k <= hi; k++){
+    const x = x0 + (k - lo) / span * pw;
+    if (x < x0 + 12 || x > x1 - 12) continue;
+    ctx.strokeStyle = 'rgba(148,163,184,.14)';
+    ctx.beginPath(); ctx.moveTo(x + 0.5, y1); ctx.lineTo(x + 0.5, y0); ctx.stroke();
+    const wan = Math.pow(10, k - 4); // 元 → 万
+    const lab = wan >= 1 ? (wan >= 10000 ? (wan / 10000) + '亿' : wan + '万') : wan + '万';
+    ctx.fillText(lab, x, y0 + 7);
+  }
+  // 中位标记（虚线 + 顶部三角；数值写在图例里，避免小屏叠字）
+  function marker(v, color){
+    const lv = Math.log10(Math.max(v, 1));
+    if (lv < lo || lv > hi) return;
+    const x = x0 + (lv - lo) / span * pw;
+    ctx.strokeStyle = color; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, y1 + 2); ctx.lineTo(x, y0); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(x, y1 + 1); ctx.lineTo(x - 4, y1 - 7); ctx.lineTo(x + 4, y1 - 7); ctx.closePath(); ctx.fill();
+  }
+  marker(r.A.median, '#fb923c');
+  marker(r.B.median, '#38bdf8');
+  // 边框基线
+  ctx.strokeStyle = 'rgba(148,163,184,.3)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, y0 + 0.5); ctx.lineTo(x1, y0 + 0.5); ctx.stroke();
+}
+
+function drawScan(scan, cfg){
+  const c = chartCtx('scan-cv'), ctx = c.ctx, W = c.W, H = c.H;
+  const pts = scan.pts, peak = scan.peak;
+  const P0 = scan.P0;
+  const padL = 48, padR = 14, padT = 30, padB = 28;
+  const x0 = padL, x1 = W - padR, y0 = H - padB, y1 = padT;
+  const pw = x1 - x0, ph = y0 - y1;
+  let vmax = 0;
+  pts.forEach(function(p){ if (p.med > vmax) vmax = p.med; });
+  const cashOnly = P0 * Math.pow(1 + cfg.cashRate / 100, cfg.years);
+  if (cashOnly > vmax) vmax = cashOnly;
+  vmax = vmax * 1.14 || 1;
+  const X = function(w){ return x0 + (w / 100) * pw; };
+  const Y = function(v){ return y0 - (v / vmax) * ph; };
+
+  ctx.font = '10px ' + FONT;
+  // y 网格
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let t = 0; t <= 4; t++){
+    const val = vmax * t / 4, y = Y(val);
+    ctx.strokeStyle = 'rgba(148,163,184,.12)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y + 0.5); ctx.lineTo(x1, y + 0.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(148,163,184,.62)';
+    ctx.fillText(Math.round(val / 10000) + '万', x0 - 7, y);
+  }
+  // x 刻度
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(148,163,184,.7)';
+  [0, 25, 50, 75, 100].forEach(function(w){ ctx.fillText(w + '%', X(w), y0 + 8); });
+
+  // 面积
+  const grad = ctx.createLinearGradient(0, y1, 0, y0);
+  grad.addColorStop(0, 'rgba(251,191,36,.26)'); grad.addColorStop(1, 'rgba(251,191,36,0)');
+  ctx.beginPath(); ctx.moveTo(X(pts[0].w), y0);
+  pts.forEach(function(p){ ctx.lineTo(X(p.w), Y(p.med)); });
+  ctx.lineTo(X(pts[pts.length - 1].w), y0); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+
+  // 曲线
+  ctx.beginPath();
+  pts.forEach(function(p, i){ const x = X(p.w), y = Y(p.med); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+
+  // 点
+  pts.forEach(function(p){
+    ctx.beginPath(); ctx.arc(X(p.w), Y(p.med), 2.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b1220'; ctx.fill();
+    ctx.strokeStyle = 'rgba(251,191,36,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
+  });
+  // 峰值
+  const px = X(peak.w), py = Y(peak.med);
+  ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(251,191,36,.18)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+  ctx.fillStyle = '#fbbf24'; ctx.fill();
+  ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // 峰值标注
+  const lab = '峰值 A ' + peak.w + '% → ' + fmtWan(peak.med);
+  ctx.font = 'bold 11px ' + FONT;
+  const tw = ctx.measureText(lab).width + 14;
+  let lx = clamp(px - tw / 2, x0 + 2, x1 - tw - 2), ly = Math.max(3, py - 30);
+  ctx.fillStyle = 'rgba(251,191,36,.16)'; ctx.strokeStyle = 'rgba(251,191,36,.6)'; ctx.lineWidth = 1;
+  roundRect(ctx, lx, ly, tw, 20, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fde68a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(lab, lx + 7, ly + 10.5);
+
+  // 基线 & 说明
+  ctx.strokeStyle = 'rgba(148,163,184,.3)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, y0 + 0.5); ctx.lineTo(x1, y0 + 0.5); ctx.stroke();
+  ctx.fillStyle = 'rgba(148,163,184,.6)'; ctx.font = '10px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('横轴：高风险 A 的占比（余下为' + (scan.safety === 'B' ? '稳健 B' : '现金') + '）', x0, 5);
+}
+function roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+
+/* ============================================================
+   4. 倒 U 文字结论
+   ============================================================ */
+function renderScan(scan, cfg){
+  const pts = scan.pts, peak = scan.peak, P0 = scan.P0;
+  const w0 = pts[0], wEnd = pts[pts.length - 1];
+  const safeNm = scan.safety === 'B' ? '稳健 B' : '现金';
+  const realPP = Math.pow((1 + cfg.cashRate / 100) / (1 + cfg.inflation / 100), cfg.years) - 1;
+  const cashFinal = P0 * Math.pow(1 + cfg.cashRate / 100, cfg.years);
+  const realFinal = cashFinal * Math.pow(1 + cfg.inflation / 100, -cfg.years);
+  const notes = [];
+
+  let n1;
+  if (peak.w === 0) n1 = '<b>形态</b>：当前参数下中位数在 0% 高风险时最高——A 的赔率不划算，一档也不值得配。';
+  else if (peak.w === 100) n1 = '<b>形态</b>：当前参数下中位数在 100% 高风险时最高（单调上升），没有形成倒 U：要么踩雷概率太低，要么安全垫收益太差。';
+  else n1 = '<b>峰值</b>：A ' + peak.w + '% ＋ ' + safeNm + ' ' + (100 - peak.w) + '% → 个人中位 <b class="hi">' + fmtMoney(peak.med) + '</b>，是纯押 A（' + fmtMoney(wEnd.med) + '）的 <b>' + fmtX(peak.med, wEnd.med) + ' 倍</b>。';
+  notes.push(n1);
+  notes.push('<b>两端</b>：100% ' + safeNm + ' 时中位 ' + fmtMoney(w0.med) + '，只有峰值的 ' + fmtX(w0.med * 100, peak.med, 1) + '%；100% A 时 ' + fmtMoney(wEnd.med) + '。倒 U 的意思是：<b>往上加一点安全垫，中位数就翻上来；加过头，又被低收益拖回去</b>。');
+  notes.push('<b>现金购买力</b>：全存现金（' + sgn(cfg.cashRate) + '%/年）' + cfg.years + ' 年名义变 ' + fmtMoney(cashFinal) + '，按 ' + cfg.inflation + '% 通胀折合实际 ' + fmtMoney(realFinal) + '，实际购买力' + (realPP < 0 ? '<b class="bad">缩水 ' : '<b class="good">增长 ') + Math.abs(realPP * 100).toFixed(2) + '%</b>。');
+  document.getElementById('scan-notes').innerHTML = notes.map(function(s){ return '<li>' + s + '</li>'; }).join('');
+
+  document.getElementById('scan-chips').innerHTML = pts.map(function(p){
+    return '<span class="wchip' + (p.w === peak.w ? ' peak' : '') + '"><b>A ' + p.w + '%</b><em>' + fmtWan(p.med) + '</em></span>';
+  }).join('');
+}
+
+/* ============================================================
+   5. 抽一局
+   ============================================================ */
+function loadDraws(){
+  try {
+    const o = JSON.parse(localStorage.getItem(DRAW_KEY) || '{}');
+    return { A: Array.isArray(o.A) ? o.A : [], B: Array.isArray(o.B) ? o.B : [], P: Array.isArray(o.P) ? o.P : [] };
+  } catch (e) { return { A: [], B: [], P: [] }; }
+}
+function saveDraws(o){ try { localStorage.setItem(DRAW_KEY, JSON.stringify(o)); } catch (e) {} }
+
+function doDraw(){
+  const cfg = state.cfg, r = state.res;
+  if (!cfg || !r) return;
+  const strat = document.getElementById('draw-strategy').value;
+  const Y = cfg.years, P0 = cfg.principalWan * 10000;
+  const wA = cfg.allocA / 100, wB = cfg.allocB / 100, wC = Math.max(0, 1 - wA - wB);
+  const sigA = cfg.aVol / 100, sigB = cfg.bVol / 100;
+  const muA = Math.log(1 + cfg.aMean / 100) - sigA * sigA / 2;
+  const muB = Math.log(1 + cfg.bMean / 100) - sigB * sigB / 2;
+  const probA = cfg.aCrashP / 100, probB = cfg.bCrashP / 100;
+  const keepA = 1 - cfg.aCrashLoss / 100, keepB = 1 - cfg.bCrashLoss / 100;
+  const cashMul = 1 + cfg.cashRate / 100;
+
+  const seed = ((Date.now() & 0x7fffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+  const gz = gaussFactory(mulberry32(seed));
+  const uA = mulberry32((seed ^ 0x85ebca6b) >>> 0);
+  const uB = mulberry32((seed ^ 0xc2b2ae35) >>> 0);
+
+  const path = [P0]; const crashes = [];
+  let v = 1;
+  for (let y = 1; y <= Y; y++){
+    const z = gz();
+    let rA, rB, cA = false, cB = false;
+    if (probA > 0 && uA() < probA) { rA = keepA; cA = true; } else { rA = Math.exp(muA + sigA * z); }
+    if (probB > 0 && uB() < probB) { rB = keepB; cB = true; } else { rB = Math.exp(muB + sigB * z); }
+    let rr;
+    if (strat === 'A') rr = rA;
+    else if (strat === 'B') rr = rB;
+    else rr = wA * rA + wB * rB + wC * cashMul;
+    if (strat === 'A' && cA) crashes.push({ y: y, who: 'A' });
+    else if (strat === 'B' && cB) crashes.push({ y: y, who: 'B' });
+    else if (strat === 'P'){ if (cA && wA > 0) crashes.push({ y: y, who: 'A' }); if (cB && wB > 0) crashes.push({ y: y, who: 'B' }); }
+    v *= rr; path.push(v * P0);
+  }
+  const sorted = r[strat].sorted;
+  const pct = pctBelow(sorted, v * P0);
+  state.draw = { strat: strat, path: path, crashes: crashes, final: v * P0, pct: pct, cfg: cfg };
+
+  const draws = loadDraws();
+  draws[strat].push(Math.round(v * P0));
+  if (draws[strat].length > 200) draws[strat] = draws[strat].slice(-200);
+  saveDraws(draws);
+
+  renderDraw();
+}
+
+function renderDraw(){
+  const d = state.draw;
+  const tagEl = document.getElementById('draw-tag');
+  const resEl = document.getElementById('draw-res');
+  const logEl = document.getElementById('draw-log');
+  if (!d){ tagEl.textContent = ''; resEl.innerHTML = ''; logEl.innerHTML = ''; return; }
+  const cfg = d.cfg, strat = d.strat;
+  const names = { A: '路径 A · 高风险', B: '路径 B · 稳健', P: '我的组合' };
+  const S = state.res[strat];
+
+  // tag
+  let crashTxt = '';
+  if (d.crashes.length){
+    crashTxt = '<span class="crash">踩雷 ' + d.crashes.length + ' 次：第 ' + d.crashes.map(function(c){ return c.y + ' 年' + (strat === 'P' ? '（' + c.who + '）' : ''); }).join('、第 ') + '（当年 −' + (d.strat === 'P' ? '' : '') + (strat === 'B' ? cfg.bCrashLoss : cfg.aCrashLoss) + '%）</span>';
+  } else {
+    crashTxt = '<span class="none">全程没踩雷</span>';
+  }
+  tagEl.innerHTML = '<b>' + names[strat] + '</b> · ' + crashTxt;
+
+  // 结果
+  const v = d.final, med = S.median, mean = S.mean;
+  let judge;
+  if (d.pct >= 0.95) judge = '这是前 5% 的幸运世界';
+  else if (d.pct >= 0.75) judge = '好于四分之三的平行世界';
+  else if (d.pct >= 0.5) judge = '略好于中位数';
+  else if (d.pct >= 0.25) judge = '差于中位数，但还不是最糟的四分之一';
+  else judge = '处在最差的四分之一里';
+  resEl.innerHTML =
+    '<div class="hero" style="margin-top:10px"><span class="hero-l">这一局 ' + cfg.years + ' 年后的终值</span><span class="hero-v">' + fmtMoney(v) + '</span></div>'
+    + '<div class="kv"><span>落在分布里的位置</span><b>第 ' + Math.round(d.pct * 100) + ' 百分位（跑赢 ' + fmtPct(d.pct, 1) + ' 的世界）</b></div>'
+    + '<div class="kv"><span>该策略中位 / 平均</span><b>' + fmtMoney(med) + ' / ' + fmtMoney(mean) + '</b></div>'
+    + '<div class="kv"><span>一句话</span><b>' + judge + '</b></div>';
+
+  // 记录
+  const draws = loadDraws();
+  const arr = draws[strat].slice().sort(function(a, b){ return a - b; });
+  if (arr.length){
+    const med2 = quantile(Float64Array.from(arr), 0.5);
+    logEl.innerHTML = '<div class="draw-log-l">你已抽 ' + arr.length + ' 局（' + names[strat] + '）：自己抽到的中位 ' + fmtMoney(med2) + ' · 最好 ' + fmtMoney(arr[arr.length - 1]) + ' · 最差 ' + fmtMoney(arr[0]) + '</div>'
+      + '<div class="draw-log-list">' + draws[strat].slice(-18).map(function(x){
+          const hi = x >= S.median ? ' hi' : ' lo';
+          return '<span class="dchip' + hi + '">' + fmtWan(x) + '</span>';
+        }).join('') + '</div>';
+  } else logEl.innerHTML = '';
+  drawPath();
+}
+
+function drawPath(){
+  const c = chartCtx('path-cv'), ctx = c.ctx, W = c.W, H = c.H;
+  const d = state.draw;
+  if (!d){
+    ctx.fillStyle = 'rgba(148,163,184,.6)'; ctx.font = '12px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('点「抽一局」，看属于你的那条 ' + (state.cfg ? state.cfg.years : 30) + ' 年曲线', W / 2, H / 2);
+    return;
+  }
+  const path = d.path, Y = path.length - 1, P0 = path[0];
+  const padL = 48, padR = 14, padT = 16, padB = 26;
+  const x0 = padL, x1 = W - padR, y0 = H - padB, y1 = padT;
+  const pw = x1 - x0, ph = y0 - y1;
+  let vmax = P0, vmin = P0;
+  for (let i = 0; i < path.length; i++){ if (path[i] > vmax) vmax = path[i]; if (path[i] < vmin) vmin = path[i]; }
+  const lo = Math.floor(Math.log10(Math.max(1, vmin * 0.8)));
+  const hi = Math.ceil(Math.log10(Math.max(vmax * 1.08, 10)));
+  const span = Math.max(0.5, hi - lo);
+  const X = function(y){ return x0 + (y / Y) * pw; };
+  const Yaxis = function(v){ return y0 - (Math.log10(Math.max(v, Math.pow(10, lo - 0.3))) - lo) / span * ph; };
+
+  ctx.font = '10px ' + FONT;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let k = lo; k <= hi; k++){
+    const y = Yaxis(Math.pow(10, k));
+    ctx.strokeStyle = 'rgba(148,163,184,.12)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y + 0.5); ctx.lineTo(x1, y + 0.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(148,163,184,.62)';
+    ctx.fillText((Math.pow(10, k) / 10000) + '万', x0 - 7, y);
+  }
+  // x 轴
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(148,163,184,.7)';
+  const stepX = Math.max(1, Math.round(Y / 4));
+  for (let y = 0; y <= Y; y += stepX) ctx.fillText('第 ' + y + ' 年', X(y), y0 + 8);
+
+  // 本金虚线
+  const yb = Yaxis(P0);
+  ctx.strokeStyle = 'rgba(148,163,184,.45)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yb); ctx.stroke(); ctx.setLineDash([]);
+
+  // 面积
+  const col = d.strat === 'B' ? '56,189,248' : (d.strat === 'P' ? '251,191,36' : '251,146,60');
+  const grad = ctx.createLinearGradient(0, y1, 0, y0);
+  grad.addColorStop(0, 'rgba(' + col + ',.20)'); grad.addColorStop(1, 'rgba(' + col + ',0)');
+  ctx.beginPath(); ctx.moveTo(X(0), y0);
+  for (let y = 0; y <= Y; y++) ctx.lineTo(X(y), Yaxis(path[y]));
+  ctx.lineTo(X(Y), y0); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+
+  // 线
+  ctx.beginPath();
+  for (let y = 0; y <= Y; y++){ const x = X(y), yy = Yaxis(path[y]); if (y === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy); }
+  ctx.strokeStyle = 'rgba(' + col + ',1)'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+
+  // 踩雷标记
+  d.crashes.forEach(function(cr){
+    const y = cr.y, x = X(y), yy = Yaxis(path[y]);
+    ctx.beginPath(); ctx.arc(x, yy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(248,113,113,.9)'; ctx.fill();
+    ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fca5a5'; ctx.font = 'bold 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const lossPct = cr.who === 'B' ? (d.cfg ? d.cfg.bCrashLoss : 90) : (d.cfg ? d.cfg.aCrashLoss : 90);
+    const lx = clamp(x, x0 + 34, x1 - 34);
+    ctx.fillText('踩雷 −' + lossPct + '%', lx, Math.max(y1 + 12, Math.min(yy - 9, y0 - 3)));
+  });
+  // 终点
+  const ex = X(Y), ey = Yaxis(path[Y]);
+  ctx.beginPath(); ctx.arc(ex, ey, 3.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(' + col + ',1)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,.3)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, y0 + 0.5); ctx.lineTo(x1, y0 + 0.5); ctx.stroke();
+}
+
+/* ============================================================
+   6. 调度与事件
+   ============================================================ */
+function renderAll(){
+  const r = state.res, cfg = state.cfg, scan = state.scan;
+  renderCards(r, cfg);
+  renderVerdict(r, cfg);
+  drawHist(r, cfg);
+  renderScan(scan, cfg);
+  drawScan(scan, cfg);
+  state.draw = null;
+  renderDraw();
+  drawPath();
+}
+
+function scheduleRun(ms){
+  const delay = (typeof ms === 'number') ? ms : 350;
+  clearTimeout(state.timer);
+  const st = document.getElementById('status');
+  st.textContent = '参数已改动，马上重算…'; st.className = 'status warn';
+  state.timer = setTimeout(runNow, delay);
+}
+
+function runNow(){
+  clearTimeout(state.timer);
+  if (state.running){ state.pending = true; return; }
+  const cfg = readCfg();
+  syncInputs(cfg);
+  const st = document.getElementById('status');
+  st.textContent = '模拟中…'; st.className = 'status busy';
+  state.running = true;
+  const go = function(){
+    try {
+      const t0 = performance.now();
+      const res = runMain(cfg);
+      const scan = runScan(cfg, cfg.scanSafety);
+      state.cfg = cfg; state.res = res; state.scan = scan;
+      renderAll();
+      const dt = Math.round(performance.now() - t0);
+      st.textContent = '完成：' + fmtNum(cfg.trials) + ' 次 × ' + cfg.years + ' 年 · ' + dt + ' ms';
+      st.className = 'status ok';
+    } catch (err){
+      st.textContent = '计算出错：' + (err && err.message ? err.message : err); st.className = 'status err';
+    } finally {
+      state.running = false;
+      if (state.pending){ state.pending = false; runNow(); }
+    }
+  };
+  setTimeout(go, 26);
+}
+
+function resetDef(){
+  FIELD_GROUPS.forEach(function(g){ g.items.forEach(function(it){
+    document.getElementById('f-' + it.k).value = DEF[it.k];
+  }); });
+  document.getElementById('f-allocA').value = DEF.allocA;
+  document.getElementById('f-allocB').value = DEF.allocB;
+  const rd = document.querySelector('input[name="scanSafety"][value="cash"]');
+  if (rd) rd.checked = true;
+  syncAllocLabels();
+  runNow();
+}
+
+function bindEvents(){
+  const host = document.getElementById('field-groups');
+  host.addEventListener('input', function(e){
+    if (e.target && e.target.matches('input[type=number]')) scheduleRun();
+  });
+  host.addEventListener('change', function(e){
+    if (e.target && e.target.matches('input[type=number]')){
+      const cfg = readCfg(); syncInputs(cfg); scheduleRun(60);
+    }
+  });
+  host.addEventListener('click', function(e){
+    const b = e.target.closest ? e.target.closest('.chip[data-trials]') : null;
+    if (!b) return;
+    document.getElementById('f-trials').value = b.dataset.trials;
+    scheduleRun(20);
+  });
+
+  const sA = document.getElementById('f-allocA'), sB = document.getElementById('f-allocB');
+  sA.addEventListener('input', function(){
+    let a = +sA.value, b = +sB.value;
+    if (a + b > 100){ b = 100 - a; sB.value = b; }
+    syncAllocLabels(); scheduleRun();
+  });
+  sB.addEventListener('input', function(){
+    let a = +sA.value, b = +sB.value;
+    if (a + b > 100){ a = 100 - b; sA.value = a; }
+    syncAllocLabels(); scheduleRun();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="scanSafety"]'), function(r){
+    r.addEventListener('change', function(){ scheduleRun(30); });
+  });
+
+  document.getElementById('btn-run').addEventListener('click', function(){ runNow(); });
+  document.getElementById('btn-reset').addEventListener('click', function(){ resetDef(); });
+  document.getElementById('btn-draw').addEventListener('click', function(){ doDraw(); });
+  document.getElementById('draw-strategy').addEventListener('change', function(){ /* 下一局生效 */ });
+  document.getElementById('btn-draw-clear').addEventListener('click', function(){
+    try { localStorage.removeItem(DRAW_KEY); } catch (e) {}
+    state.draw = null; renderDraw(); drawPath();
+  });
+  window.addEventListener('resize', function(){
+    if (state.res) { drawHist(state.res, state.cfg); drawScan(state.scan, state.cfg); }
+    drawPath();
+  });
+}
+
+/* 暴露给测试与调试 */
+window.__sim = {
+  DEF: DEF, state: state, readCfg: readCfg, runMain: runMain, runScan: runScan,
+  runNow: runNow, doDraw: doDraw, renderAll: renderAll, resetDef: resetDef, drawPath: drawPath,
+  fmtMoney: fmtMoney, fmtPct: fmtPct, pctBelow: pctBelow, quantile: quantile
+};
+
+buildFields();
+syncAllocLabels();
+bindEvents();
+setTimeout(runNow, 40);
+})();
+</script>
+</body>
+</html>

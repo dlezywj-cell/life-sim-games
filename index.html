@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#050816" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<title>人生三局 · 百年星海 / 炒股人生 / 投资人生</title>
+<title>人生三局 · 百年星海 / 炒股人生 / 投资人生 / 安全垫的倒U</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -59,6 +59,11 @@
   .card.talent { --c1: #38bdf8; --c2: #fbbf24; }
   .card.stock  { --c1: #f87171; --c2: #34d399; }
   .card.market { --c1: #fbbf24; --c2: #2dd4bf; }
+  .card.cushion { --c1: #34d399; --c2: #fbbf24; }
+  .sec-title {
+    margin: 14px 0 -2px; font-size: 12.5px; font-weight: 700; letter-spacing: .16em;
+    color: #7dd3fc; padding-left: 4px;
+  }
   .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .card-title { margin: 6px 0 0; font-size: 21px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
   .card-tag {
@@ -85,9 +90,9 @@
 <div class="stars" aria-hidden="true"></div>
 <div class="wrap">
   <header>
-    <p class="kicker">Life Sim · 三个纯概率小游戏</p>
+    <p class="kicker">Life Sim · 三个纯概率小游戏 ＋ 一个量化实验室</p>
     <h1>人生三局</h1>
-    <p class="sub">全程人民币计价、单文件离线可玩、进度只存在你自己的浏览器里。手机点开就能玩，三个游戏互不影响：想体验纯运气、专注炒股，还是把真实投资账户放进一生里，任选一局。</p>
+    <p class="sub">全程人民币计价、单文件离线可玩、进度只存在你自己的浏览器里。手机点开就能玩，三个游戏互不影响：想体验纯运气、专注炒股，还是把真实投资账户放进一生里，任选一局。末尾另加一个量化实验室——<b>所有参数自己设</b>。</p>
   </header>
 
   <main class="cards">
@@ -156,10 +161,30 @@
       </ul>
       <span class="go">开始投资 →</span>
     </a>
+
+  <h2 class="sec-title">番外 · 风险实验室</h2>
+
+  <a class="card cushion" href="money_psychology_sim.html">
+    <div class="card-top">
+      <div>
+        <h2 class="card-title">安全垫的倒 U</h2>
+      </div>
+      <span class="card-tag">金钱心理学 · 参数全可改</span>
+    </div>
+    <p class="card-desc">同一起点、同样 10 万滚 30 年、都吃 12% 的年波动：A 路年均 +15% 但每年有 5% 概率踩雷亏掉 90%，B 路年均 +8% 避开雷区。10 万次模拟后结果彻底反转——A 的群体平均 160 多万，个人中位数只剩 24 万；B 的中位数 81 万，近八成平行世界胜出。</p>
+    <ul class="bullets">
+      <li><b>参数全部可改</b>：本金、年限、模拟次数，A ／ B 各自的年均收益、年波动、踩雷概率、踩雷亏损，现金年化与通胀，以及 A ／ B ／ 现金的配置比例（拉动滑杆即重算）</li>
+      <li><b>两条路径对照</b>：同一平行世界共用一支波动冲击，给出个人中位数、群体平均、25–75% 与 5–95% 区间、踩雷率、亏本金比例，以及 B 胜出的世界占比；配对数轴分布直方图与中位虚线</li>
+      <li><b>安全垫的倒 U</b>：把高风险 A 的占比从 0% 扫到 100%（5% 一档，每档 2 万次共享随机数），看个人中位数先升后降并标出峰值一档；安全垫可选<b>现金</b>或<b>稳健资产 B</b>；另算「全存现金被通胀吃掉多少」的实际购买力</li>
+      <li><b>抽一局</b>：按当前参数抽一个属于你的 30 年，画出逐年曲线与踩雷年份，给出终值在分布中的百分位；同一策略的抽取记录只存在你自己的浏览器里</li>
+      <li><b>口径透明</b>：页面内写明公式与全部假设——算术年均、对数正态波动、踩雷年直接乘 (1−亏损率)、组合按占比线性加权不再平衡、不计费用与税；全部为数学模拟假设，与原著定性洞见严格区分，不构成投资建议</li>
+    </ul>
+    <span class="go">进入实验室 →</span>
+  </a>
   </main>
 
   <footer>
-    <p><b>手机提示</b>：竖屏可玩；本页只是入口，游戏内所有数据与记录都保存在本机浏览器，换设备不会同步。</p>
+    <p><b>手机提示</b>：竖屏可玩；本页只是入口，游戏与实验室的所有数据、记录都保存在本机浏览器，换设备不会同步。</p>
     <p>GitHub Pages · 静态托管</p>
   </footer>
 </div>
